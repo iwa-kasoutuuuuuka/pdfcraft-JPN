@@ -62,6 +62,7 @@ mod check;
 mod commands;
 #[cfg(feature = "mcp")]
 mod mcp_install;
+mod models;
 mod options;
 mod run;
 mod ui;
@@ -92,6 +93,9 @@ pdfcraft-cli audit  <file.pdf> [--password PW]            find faux redactions (
 pdfcraft-cli batch <files or dirs...> --steps convert,ocr,optimize --out-dir DIR
                       [--recursive] [--root DIR] [--stop-on-error]
                       [--ppi 150] [--quality 60] [--dpi 300] [--language en] [--ocr-all-pages] [--gpu]
+pdfcraft-cli models [fetch] [--dir DIR]                  the optional PP-OCRv5 OCR models: what they are, where they
+                                                          come from and whether they are installed. Only `fetch`
+                                                          connects to the network; no tool or MCP call ever does
 pdfcraft-cli tools                                       automation tools and their JSON Schemas
 pdfcraft-cli run    <tool> [key=value …] [--root DIR] [--out image.png] [--gpu]
 pdfcraft-cli run    --script steps.json [--root DIR] [--report] [--gpu]
@@ -141,6 +145,7 @@ fn main() -> ExitCode {
         Some("check") => check(&args[1..]),
         Some("check-one") => check_one(&args[1..]),
         Some("audit") => audit(&args[1..]),
+        Some("models") => models::run(&args[1..]),
         Some("tools") => tools(),
         Some("run") => run(&args[1..]),
         Some("batch") => batch::run(&args[1..]),

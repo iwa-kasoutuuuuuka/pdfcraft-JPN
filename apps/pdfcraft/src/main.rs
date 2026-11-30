@@ -520,6 +520,10 @@ fn app_creator<'a>(
         } else {
             log::info!("renderer: OpenGL (glow)");
         }
+        // A portable copy keeps the models the user downloads with its other data.
+        if let Some(dir) = pdfcraft_ui_egui::portable::data_dir() {
+            pdfcraft_engine::ocr::ppocr_install::set_user_dir(dir.join("Models"));
+        }
         // A portable marker whose data folder can't be written (#157): say where settings went.
         if let Some(w) = &pdfcraft_ui_egui::portable::current().unwritable {
             app.notify_fmt(

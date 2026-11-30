@@ -4699,8 +4699,12 @@ name = "pdfcraft-platform"
 version = "0.18.1"
 dependencies = [
  "async-channel",
+ "craft-update",
  "futures-lite",
+ "pdfcraft-ocr",
  "rustix 1.1.6",
+ "sha2 0.11.1",
+ "tempfile",
  "zbus",
 ]
 
@@ -4883,6 +4887,7 @@ dependencies = [
  "serde_json",
  "skrifa 0.44.0",
  "sys-locale",
+ "tempfile",
  "toml",
  "unicode-bidi",
  "wasm-bindgen",

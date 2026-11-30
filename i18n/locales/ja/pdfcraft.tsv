@@ -4788,3 +4788,15 @@ calendar weekday	We	水
 	Reads on {gpu}. If the GPU fails, reading continues on the CPU and PdfCraft tells you once.	{gpu} で読み取ります。GPU で失敗したときは CPU で読み続け、そのことを 1 回だけお知らせします。
 	No GPU is available to PdfCraft on this computer, so PP-OCRv5 reads on the CPU.	このコンピューターでは PdfCraft が使える GPU がないため、PP-OCRv5 は CPU で読み取ります。
 	Text recognition moved from the GPU to the CPU for the rest of this session: {why}	このセッションの残りは、文字認識を GPU から CPU に切り替えました: {why}
+	PP-OCRv5 reads Japanese and Chinese most accurately, vertical text too. Its models are not part of PdfCraft.	PP-OCRv5 は、日本語と中国語を縦書きも含めて最も正確に読み取ります。モデルは PdfCraft に含まれていません。
+	Size: {size} MB. Licence: {licence}. Made by {author}.	サイズ: {size} MB。ライセンス: {licence}。作者: {author}。
+	They are downloaded from:	ダウンロード元:
+	They are saved in {folder}	保存先: {folder}
+	Nothing is downloaded until you press the button. Your documents and personal details are not sent; like any download, the server sees your IP address. Once installed, Automatic reads Japanese and Chinese with PP-OCRv5.	ボタンを押すまで、何もダウンロードしません。文書や個人情報は送りません（通常のダウンロードと同じく、IP アドレスは相手のサーバーに伝わります）。インストールすると、「自動」は日本語と中国語を PP-OCRv5 で読み取ります。
+	Download PP-OCRv5 ({size} MB)	PP-OCRv5 をダウンロード（{size} MB）
+	Downloading: {done} of {total} MB	ダウンロード中: {done} / {total} MB
+	Cancel download	ダウンロードを中止
+	There is no folder to save the models in.	モデルを保存するフォルダーがありません。
+	PP-OCRv5 is ready to use	PP-OCRv5 を使えるようになりました
+	The download was cancelled; nothing was saved	ダウンロードを中止しました。何も保存していません
+	The PP-OCRv5 models were not installed: {why}	PP-OCRv5 のモデルをインストールできませんでした: {why}
