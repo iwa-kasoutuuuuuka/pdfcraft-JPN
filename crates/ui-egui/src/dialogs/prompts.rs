@@ -317,8 +317,10 @@ fn password_modal(
         ui.add_space(6.0);
         ui.add(egui::Label::new(message).wrap());
         ui.add_space(8.0);
+        // One field tall: centring in all the height that is left would stretch the box.
+        let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
         let r = ui
-            .with_layout(Layout::right_to_left(Align::Center), |ui| {
+            .allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
                 let (icon, tip) = if *show { ("eye-off", tl!("Hide password")) } else { ("eye", tl!("Show password")) };
                 let toggled = crate::icons::button(ui, icon, 26.0, false, tip).clicked();
                 // The field takes the rest of the row.

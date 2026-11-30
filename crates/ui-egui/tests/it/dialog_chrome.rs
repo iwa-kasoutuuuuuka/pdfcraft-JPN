@@ -86,6 +86,11 @@ fn password_prompt_field_is_tall_and_inset() {
     assert!(field.height() >= 30.0, "password field {field:?}");
     assert!(field.left() - card.left() >= 16.0, "password field {field:?} in {card:?}");
     assert!(card.right() - field.right() >= 16.0, "password field {field:?} in {card:?}");
+    // The button that shows the password shares the field's row, which is no taller than it needs.
+    let show = h.get_by_label("Show password").rect();
+    assert!((show.center().y - field.center().y).abs() <= 2.0, "button {show:?} beside field {field:?}");
+    assert!(show.left() >= field.right() && show.right() <= card.right() - 16.0, "button {show:?} beside field {field:?} in {card:?}");
+    assert!(card.height() <= 280.0, "password card {card:?}");
     let heading = h.get_by_label("Password required").rect();
     assert!(heading.top() - card.top() >= 16.0, "heading inset {heading:?} in {card:?}");
 }
