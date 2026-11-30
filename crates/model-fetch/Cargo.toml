@@ -1,0 +1,21 @@
+[package]
+name = "pdfcraft-model-fetch"
+description = "Scan & OCR: download the optional PP-OCRv5 models when the user asks (L7; only the app and the CLI's `models fetch` use it)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# Nothing on the web, which has no folder to keep the models in.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# The update checker's HTTPS client, without its dialogs.
+craft-update = { workspace = true }
+pdfcraft-ocr = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+sha2 = "0.11"
+tempfile = "3.27"

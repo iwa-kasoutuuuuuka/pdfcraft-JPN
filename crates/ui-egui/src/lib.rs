@@ -514,6 +514,9 @@ pub struct PdfCraftApp {
     /// session (`pdfcraft_engine::ocr::take_gpu_fallback_notice`), so it must not be replaced
     /// by the run's own message in the same frame.
     pub gpu_notice: Option<String>,
+    /// Preferences ▸ Text recognition: the PP-OCRv5 models' download.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub ocr_models: crate::workflows::ocr_models_ui::OcrModels,
     /// The form script message the toast shows now, if it shows one: drawn with its title and
     /// icon (#4293).
     pub toast_script: Option<pdfcraft_engine::js::Message>,

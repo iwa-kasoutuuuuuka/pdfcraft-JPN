@@ -7,6 +7,11 @@
 //! crate is reachable from it. The answer is compared with a reviewed baseline in
 //! `xtask/baselines/network-crates.json`: a reachable pair the baseline does not list fails.
 //!
+//! `pdfcraft-cli -> ureq` is listed on purpose, by the owner's decision (docs/ocr-ppocr.ja.md P4):
+//! `models fetch`, typed by the user, downloads the OCR models. The batch job must not use it, and
+//! this check cannot tell which command does. `pdfcraft-automation` and `pdfcraft-engine` must
+//! stay without `ureq`, so a batch tool still cannot use that client.
+//!
 //! A lockfile records the resolved dependencies of a package without their kind and without a
 //! target: normal, build and development edges look the same, and a dependency only one platform
 //! uses is listed beside the rest. The answer here is therefore a superset of what a normal-level,

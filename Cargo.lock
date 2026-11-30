@@ -4413,6 +4413,7 @@ dependencies = [
  "pdfcraft-automation",
  "pdfcraft-cos",
  "pdfcraft-engine",
+ "pdfcraft-model-fetch",
  "pdfcraft-ocr-gpu",
  "pdfcraft-platform",
  "pdfcraft-preflight",
@@ -4620,6 +4621,16 @@ name = "pdfcraft-model"
 version = "0.18.1"
 dependencies = [
  "pdfcraft-cos",
+]
+
+[[package]]
+name = "pdfcraft-model-fetch"
+version = "0.18.1"
+dependencies = [
+ "craft-update",
+ "pdfcraft-ocr",
+ "sha2 0.11.1",
+ "tempfile",
 ]
 
 [[package]]
@@ -4869,6 +4880,7 @@ dependencies = [
  "pdfcraft-engine",
  "pdfcraft-fonts",
  "pdfcraft-model",
+ "pdfcraft-model-fetch",
  "pdfcraft-ocr",
  "pdfcraft-platform",
  "pdfcraft-render",
@@ -4883,6 +4895,7 @@ dependencies = [
  "serde_json",
  "skrifa 0.44.0",
  "sys-locale",
+ "tempfile",
  "toml",
  "unicode-bidi",
  "wasm-bindgen",

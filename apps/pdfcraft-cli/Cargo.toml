@@ -21,6 +21,8 @@ pdfcraft-cos = { workspace = true }
 pdfcraft-preflight = { workspace = true }
 pdfcraft-automation = { workspace = true }
 pdfcraft-platform = { workspace = true }
+# `models fetch` only: no other command may use it (the batch path opens no socket).
+pdfcraft-model-fetch = { workspace = true }
 # `--gpu`: PP-OCRv5 on a GPU of its own (off unless asked for; the app shares its drawing device).
 pdfcraft-ocr-gpu = { workspace = true }
 # The graphics backends (Vulkan, DX12, Metal, GL) for `--gpu`: pdfcraft-ocr-gpu leaves them to the

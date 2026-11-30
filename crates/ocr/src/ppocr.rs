@@ -308,9 +308,13 @@ impl PpOcrModels {
         (m.detection.is_file() && m.recognition.is_file() && m.dictionary.is_file()).then_some(m)
     }
 
-    /// Look for them where [`crate::Models::find`] looks for the ocrs models.
+    /// Look for them where [`crate::Models::find`] looks for the ocrs models, then where the
+    /// user had them downloaded ([`crate::ppocr_install`]).
     pub fn find() -> Option<PpOcrModels> {
-        crate::Models::search_dirs().iter().find_map(|d| Self::in_dir(d))
+        let found = crate::Models::search_dirs().iter().find_map(|d| Self::in_dir(d));
+        #[cfg(not(target_arch = "wasm32"))]
+        let found = found.or_else(|| Self::in_dir(&crate::ppocr_install::installed_dir(&crate::ppocr_install::user_dir()?)));
+        found
     }
 }
 
