@@ -15,6 +15,8 @@ use pdfcraft_render::text::TextFilter;
 use pdfcraft_render::{PageInfo, PageRenderer, RenderConfig, RenderRequest, RequestKind};
 
 pub use pdfcraft_ocr::ppocr::{Network, NetworkFactory, Networks, take_gpu_fallback_notice};
+#[cfg(not(target_arch = "wasm32"))]
+pub use pdfcraft_ocr::ppocr_install;
 pub use pdfcraft_ocr::{
     ConfidenceBand, DETECTION_MODEL, LANGUAGES, Line, MergeStrategy, Models, Ocr, OcrError, OcrImage, PlacedWord, RECOGNITION_MODEL, Recognizer,
     StrategyOutcome, Word, band_for, is_suspect, lines_from_json, low_confidence,
@@ -601,15 +603,31 @@ fn ppocr_missing() -> String {
     pdfcraft_ocr::OcrError::NoPpOcrModels.to_string()
 }
 
+/// What [`ppocr_installed_cached`] last found, and when.
+#[cfg(not(target_arch = "wasm32"))]
+static PPOCR_FOUND: Mutex<Option<(bool, Instant)>> = Mutex::new(None);
+
+/// The folder the PP-OCRv5 models are read from, if they are installed. Searches the disk.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn ppocr_models_dir() -> Option<std::path::PathBuf> {
+    pdfcraft_ocr::ppocr::PpOcrModels::find().and_then(|m| m.detection.parent().map(std::path::Path::to_path_buf))
+}
+
+/// Forget whether the PP-OCRv5 models are installed: they were just downloaded, so the engine
+/// is offered at once.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn ppocr_models_changed() {
+    *PPOCR_FOUND.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
 /// Whether the PP-OCRv5 models are installed (or loaded), remembered like
 /// [`models_installed_cached`] so per-frame UI checks do not search the disk.
 #[cfg(not(target_arch = "wasm32"))]
 fn ppocr_installed_cached() -> bool {
-    static MODELS: Mutex<Option<(bool, Instant)>> = Mutex::new(None);
     if ppocr_loaded() {
         return true;
     }
-    let mut slot = MODELS.lock().unwrap_or_else(|e| e.into_inner());
+    let mut slot = PPOCR_FOUND.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((found, at)) = *slot
         && probe_fresh(found, at, Instant::now())
     {
@@ -627,8 +645,8 @@ fn ppocr_installed_cached() -> bool {
 }
 
 /// Whether the engine dropdown offers PP-OCRv5: only where its optional models are installed
-/// (releases do not package them yet, so a release build never lists an engine it cannot
-/// run). Never waits: the answer is cached like the other engines'.
+/// (releases do not package them; Preferences downloads them when the user asks, so no build
+/// lists an engine it cannot run). Never waits: the answer is cached like the other engines'.
 pub fn ppocr_offered() -> bool {
     ppocr_installed_cached()
 }

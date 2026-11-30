@@ -26,6 +26,8 @@ pub mod ja_fix;
 pub mod merge;
 mod ocrs;
 pub mod ppocr;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod ppocr_install;
 pub mod preprocess;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod tesseract;

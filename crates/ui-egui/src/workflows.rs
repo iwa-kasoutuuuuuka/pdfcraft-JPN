@@ -10,6 +10,8 @@ pub(super) mod files;
 pub(super) mod js_ui;
 pub(super) mod ocr_export_ui;
 pub(super) mod ocr_folder_ui;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod ocr_models_ui;
 #[cfg(any(target_arch = "wasm32", test))]
 pub(super) mod ocr_route;
 pub(super) mod ocr_ui;

@@ -537,22 +537,22 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
     });
     ui.add_space(12.0);
 
-    // Card 6: JavaScript
-    let title6 = "JavaScript";
-    preference_card(ui, t, title6, Some("code-xml"), &mut ctx, |ui, ctx| {
-        card_javascript(ui, app, t, ctx);
-    });
-    ui.add_space(12.0);
-
-    // Card 7: Text recognition, only where PP-OCRv5 can run (its models are optional and not
-    // in releases, so a release shows no GPU setting for an engine it does not offer).
-    if pdfcraft_engine::ocr::ppocr_offered() {
-        let title7 = tl!("Text recognition");
-        preference_card(ui, t, title7, Some("scan-text"), &mut ctx, |ui, ctx| {
+    // Card 6: Text recognition. Not on the web, which has no files to keep the models in.
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let title6 = tl!("Text recognition");
+        preference_card(ui, t, title6, Some("scan-text"), &mut ctx, |ui, ctx| {
             card_text_recognition(ui, app, t, ctx);
         });
         ui.add_space(12.0);
     }
+
+    // Card 7: JavaScript
+    let title7 = "JavaScript";
+    preference_card(ui, t, title7, Some("code-xml"), &mut ctx, |ui, ctx| {
+        card_javascript(ui, app, t, ctx);
+    });
+    ui.add_space(12.0);
 
     if ctx.first_match_scrolled {
         ui.data_mut(|d| d.insert_temp(last_scrolled_id, query.clone()));
@@ -814,7 +814,7 @@ fn card_fill_and_sign(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx:
     date_format(ui, app, t, ctx);
 }
 
-/// Content for Card 6: JavaScript
+/// Content for Card 7: JavaScript
 fn card_javascript(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
     let mut on = app.session.javascript();
     if ctx.checkbox(ui, &mut on, tl!("Enable Acrobat JavaScript"), t).changed() {
@@ -829,8 +829,13 @@ fn card_javascript(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &m
     );
 }
 
-/// Content for Card 7: Text recognition
+/// Content for Card 6: Text recognition. The GPU setting is for PP-OCRv5, so it is shown where
+/// its models are; elsewhere the card offers to download them.
+#[cfg(not(target_arch = "wasm32"))]
 fn card_text_recognition(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
+    if crate::workflows::ocr_models_ui::section(ui, app, t, ctx) {
+        return;
+    }
     ctx.checkbox(ui, &mut app.ocr_draft.gpu, tl!("Use the GPU to speed up PP-OCRv5"), t);
     match pdfcraft_engine::ocr::gpu_backend() {
         Some(name) => {

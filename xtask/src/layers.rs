@@ -84,6 +84,8 @@ pub const TABLE: &[(&str, Class)] = &[
     ("ui-egui", Class::Layer(7)),
     // PP-OCRv5 on the GPU (wgpu): the program registers it with the engine (docs/ocr-ppocr.ja.md §4.5).
     ("ocr-gpu", Class::Layer(7)),
+    // The HTTP side of the model download, apart from `platform` so automation cannot reach it.
+    ("model-fetch", Class::Layer(7)),
     ("automation", Class::Layer(7)),
     // test support
     ("testkit", Class::Testkit),
@@ -109,6 +111,7 @@ pub const SIDEWAYS: &[(&str, &str)] = &[
     ("sign", "security"),
     ("ui-egui", "ui-common"),
     ("ui-egui", "platform"),
+    ("ui-egui", "model-fetch"),
     ("automation", "platform"),
 ];
 
