@@ -10,12 +10,6 @@ workspace = true
 
 [dependencies]
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-# `model_fetch`: the update checker's HTTPS client, without its dialogs, for the OCR models the
-# user asks for.
-craft-update = { workspace = true }
-pdfcraft-ocr = { workspace = true }
-
 [target.'cfg(target_os = "macos")'.dependencies]
 # `write_atomically`: a volume that refuses F_FULLFSYNC gets a plain fsync.
 rustix = { version = "1", features = ["fs"] }
@@ -28,8 +22,6 @@ async-channel = "2"
 futures-lite = "2"
 
 [dev-dependencies]
-sha2 = "0.11"
-tempfile = "3.27"
 # Exercise the actual portal wire decoder and cancellable worker on every native test host.
 zbus = { version = "=5.19.0", default-features = false, features = ["async-io"] }
 async-channel = "2"

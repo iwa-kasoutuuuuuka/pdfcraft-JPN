@@ -87,7 +87,7 @@ impl PdfCraftApp {
         };
         let made = match &self.ocr_models.make_fetch {
             Some(make) => make(),
-            None => pdfcraft_platform::model_fetch::HttpFetch::new().map(|f| Arc::new(f) as Arc<dyn Fetch>),
+            None => pdfcraft_model_fetch::HttpFetch::new().map(|f| Arc::new(f) as Arc<dyn Fetch>),
         };
         let fetch = match made {
             Ok(f) => f,

@@ -47,7 +47,7 @@ fn fetch(files: &[ModelFile], root: PathBuf) -> Result<(), CliError> {
     for f in files {
         say(format!("  {} ({} MB)", f.url, mb(f.size)));
     }
-    let fetcher = pdfcraft_platform::model_fetch::HttpFetch::new()?;
+    let fetcher = pdfcraft_model_fetch::HttpFetch::new()?;
     let mut last = None;
     let dir = ppocr_install::install(&root, files, &fetcher, &mut |done, total| {
         let tenth = done.saturating_mul(10).checked_div(total).unwrap_or(0);

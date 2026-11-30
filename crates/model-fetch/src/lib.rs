@@ -2,6 +2,13 @@
 //! the update checker's HTTPS client. Nothing here runs by itself: the desktop app makes one
 //! when the user presses Download, and `pdfcraft-cli` when `models fetch` is typed. The
 //! automation tools and the MCP server never do.
+//!
+//! It is a crate of its own, not part of `pdfcraft-platform`, so that `pdfcraft-automation`
+//! cannot reach its HTTP client (`cargo xtask netcheck`). Do not make automation or the engine
+//! depend on it.
+
+#![cfg(not(target_arch = "wasm32"))]
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 use std::path::Path;
 

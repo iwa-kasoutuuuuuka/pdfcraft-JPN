@@ -54,6 +54,8 @@ skrifa = "0.44"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 craft-update = { workspace = true, features = ["egui"] }
+# Preferences > Text recognition: the download the user asks for.
+pdfcraft-model-fetch = { workspace = true }
 # Control-channel tokens.
 getrandom = "0.4"
 # Create ▸ Clipboard (images; already in the tree through egui-winit).

@@ -24,6 +24,12 @@
     "path": "pdfcraft-cli -> pdfcraft-engine -> pdfcraft-print -> craft-print -> winprint -> reqwest -> tokio"
   },
   {
+    "crate": "pdfcraft-cli",
+    "name": "ureq",
+    "reachable": true,
+    "path": "pdfcraft-cli -> pdfcraft-model-fetch -> craft-update -> ureq"
+  },
+  {
     "crate": "pdfcraft-automation",
     "name": "hyper",
     "reachable": true,

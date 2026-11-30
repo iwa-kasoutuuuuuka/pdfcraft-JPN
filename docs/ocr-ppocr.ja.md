@@ -445,7 +445,10 @@ Conv の連鎖のあとに 120×18385 の MatMul と Softmax。
     シェルを使えるエージェントは `models fetch` を実行でき、`--control` 付きで起動したアプリを操作するエージェントはボタンを押せる（どちらも利用者が許可した場合だけ）。
   - 開発用の `cargo xtask models --optional` は従来どおり。
 - **取得元**: コミットを固定した Hugging Face の URL だけ（`crates/ocr/src/ppocr_install.rs` の `files()`）。URL・SHA-256・ライセンスが `ATTRIBUTION.toml` と同じことを、試験で確かめる。
-- **通信**（`crates/platform/src/model_fetch.rs`）: 更新確認と同じ `craft_update` の HTTPS クライアントを使う。新しい依存はない。
+- **通信**（`crates/model-fetch`、新しい L7 クレート）: 更新確認と同じ `craft_update` の HTTPS クライアントを使う。新しい外部の依存はない。
+  - `automation` も使う `platform` には置かない。`automation` と `engine` から `ureq` に届かないことは、`cargo xtask netcheck` とその試験が確かめる。
+  - `pdfcraft-cli` は `models fetch` のために `ureq` に届く。オーナーの決定（2026-11-30）で、この 1 件だけを `xtask/baselines/network-crates.json` に加えた。
+    一括処理も同じ実行ファイルで動く。CLI のほかのコマンドが `ureq` を使うようになっても、netcheck では気づけない。
   - HTTPS だけを使う。リダイレクト先が HTTP なら拒否する。接続が切れたら、続きから取得する。
   - User-Agent は `model-downloader/1.0`。アプリ名・版・OS・識別子は入れず、Cookie もトークンも送らない。送るヘッダーの一覧を試験で確かめる。
   - CLI に egui を入れないため、`craft-update` の `egui` feature は、画面を持つ `ui-egui` だけが有効にする。
