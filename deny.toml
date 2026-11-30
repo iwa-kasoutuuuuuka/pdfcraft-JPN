@@ -61,6 +61,14 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained; Linux a11y stack via accesskit_unix" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; Linux a11y stack via accesskit_unix" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; Linux a11y stack via accesskit_unix" },
+    # chrono is unmaintained, all versions (no vulnerability, so there is no fixed release to move
+    # to). It is in the shipped binaries: the house rules (AGENTS.md, Rust rule 5) have all time go
+    # through chrono, and it is a direct dependency of pdfcraft, pdfcraft-cos, -engine, -js, -sign,
+    # -ui-egui and xtask, and of the vendored lopdf, sigstore-* and craft-update. It cannot be
+    # replaced from this repository alone; the alternatives the advisory names (jiff, time) would
+    # be a migration decided in storytold/craft-contrib's time standard. Revisit by 2027-05-31, or
+    # when that migration is decided or chrono is maintained again, and delete this entry then.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no vulnerability; mandated by AGENTS.md rule 5, replacing it is a craft-contrib decision (revisit by 2027-05-31)" },
 ]
 
 # egui's default UI fonts (Ubuntu-Light, Hack, emoji-icon-font): font licences on the AGENTS.md
