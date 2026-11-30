@@ -2097,6 +2097,115 @@ fn inserting_a_file_goes_after_the_selection_and_undoes() {
     assert_eq!(texts_of(h.state(), 0), ["Page 1", "Page 2"]);
 }
 
+/// Protected files picked for Insert pages ask for their passwords after the others are in, and
+/// still go where they were picked.
+#[test]
+fn inserting_protected_files_asks_for_their_passwords_and_keeps_the_order() {
+    let mut h = organize(1);
+    let marked = |text: &str| encrypted(one_page(text), pdfcraft_cos::Algorithm::Aes256, "", "owner", 0b0100);
+    h.state_mut().use_files(
+        pdfcraft_ui_egui::FilePurpose::InsertPages,
+        vec![
+            ("a.pdf".into(), marked("A")),
+            ("b.pdf".into(), one_page("B")),
+            ("skipped.pdf".into(), marked("S")),
+            ("c.pdf".into(), marked("C")),
+            ("d.pdf".into(), one_page("D")),
+        ],
+    );
+    h.run_steps(3);
+    assert_eq!(texts_of(h.state(), 0), ["Page 1", "B", "D"]);
+    h.get_by_label("Permissions password");
+    h.get_by_label_contains("a.pdf");
+    type_password(&mut h, "nope");
+    assert!(h.state().source_prompt.as_ref().is_some_and(|p| p.error.is_some() && p.input.is_empty()));
+    assert_eq!(texts_of(h.state(), 0), ["Page 1", "B", "D"]);
+    type_password(&mut h, "owner");
+    assert_eq!(texts_of(h.state(), 0), ["Page 1", "A", "B", "D"]);
+    // Leaving one out still asks for the next.
+    assert_eq!(h.state().source_prompt.as_ref().map(|p| p.name.as_str()), Some("skipped.pdf"));
+    h.key_press(Key::Escape);
+    h.run_steps(3);
+    assert_eq!(h.state().source_prompt.as_ref().map(|p| p.name.as_str()), Some("c.pdf"));
+    type_password(&mut h, "owner");
+    assert!(h.state().source_prompt.is_none());
+    assert_eq!(texts_of(h.state(), 0), ["Page 1", "A", "B", "C", "D"]);
+    assert_eq!(picked(&h), [1, 2, 3, 4], "the inserted pages are selected");
+}
+
+#[test]
+fn replacing_with_a_protected_file_asks_for_its_passwords_first() {
+    let mut h = organize(2);
+    h.state_mut().start_replace("secret.pdf".into(), protected("open", "owner", 0b0100));
+    h.run_steps(3);
+    assert!(h.state().replace_draft.is_none());
+    h.get_by_label("Password required");
+    // The password that opens it doesn't allow copying its pages: the other one is asked for.
+    type_password(&mut h, "open");
+    h.get_by_label("Permissions password");
+    assert!(h.state().replace_draft.is_none());
+    type_password(&mut h, "owner");
+    assert!(h.state().source_prompt.is_none());
+    h.state_mut().replace_draft.as_mut().unwrap().src_from = 2;
+    h.run_steps(1);
+    h.get_by_label("OK").click();
+    h.run_steps(3);
+    assert_eq!(texts_of(h.state(), 0), ["Page 2", "Page 2"]);
+}
+
+/// The positions asked for belong to the document as it was: one edited meanwhile is left alone.
+#[test]
+fn a_protected_file_is_not_inserted_into_a_document_that_changed() {
+    let mut h = organize(2);
+    h.state_mut().use_files(pdfcraft_ui_egui::FilePurpose::InsertPages, vec![("a.pdf".into(), protected("", "owner", 0b0100))]);
+    h.run_steps(3);
+    assert!(h.state_mut().apply_edit(pdfcraft_engine::Edit::DeletePages { pages: vec![0] }));
+    h.state_mut().submit_source_password(Some("owner".into()));
+    h.run_steps(3);
+    assert!(h.state().source_prompt.is_none());
+    assert_eq!(texts_of(h.state(), 0), ["Page 2"]);
+}
+
+/// Every password prompt masks what is typed until asked to show it, and the next one is masked.
+#[test]
+fn password_prompts_show_what_is_typed_only_when_asked() {
+    let mut h = organize(1);
+    h.state_mut().start_replace("secret.pdf".into(), protected("open", "owner", -1));
+    h.run_steps(3);
+    h.get_by_role(Role::PasswordInput).focus();
+    h.get_by_role(Role::PasswordInput).type_text("op");
+    h.run_steps(2);
+    h.get_by_label("Show password").click();
+    h.run_steps(3);
+    assert!(h.query_by_role(Role::PasswordInput).is_none(), "shown");
+    // The field has the keyboard again, after what was typed.
+    h.event(egui::Event::Text("en".into()));
+    h.run_steps(2);
+    assert_eq!(h.state().source_prompt.as_ref().map(|p| p.input.as_str()), Some("open"));
+    h.get_by_label("Hide password").click();
+    h.run_steps(3);
+    h.get_by_role(Role::PasswordInput);
+    h.get_by_label("Show password").click();
+    h.run_steps(3);
+    h.key_press(Key::Escape);
+    h.run_steps(3);
+    assert!(h.state().source_prompt.is_none());
+    // The next prompts (here the one that opens a file, then the unlock one) start masked.
+    h.state_mut().open_bytes("secret.pdf", None, protected("open", "owner", 0b0100)).unwrap();
+    h.run_steps(3);
+    h.get_by_role(Role::PasswordInput);
+    h.get_by_label("Show password").click();
+    h.run_steps(3);
+    assert!(h.query_by_role(Role::PasswordInput).is_none(), "shown");
+    h.state_mut().submit_password(Some("open".into()));
+    support::wait_until(&mut h, "opened document", |app| app.views.len() == 2 && app.password_prompt.is_none());
+    h.run_steps(2);
+    assert!(h.state_mut().execute("protect.unlock"));
+    h.run_steps(3);
+    h.get_by_role(Role::PasswordInput);
+    h.get_by_label("Show password");
+}
+
 #[test]
 fn plus_between_pages_inserts_picked_files_there_in_order() {
     let dir = temp_path("insert-gap");
@@ -2585,6 +2694,12 @@ fn protected(user: &str, owner: &str, permissions: i32) -> Vec<u8> {
 
 fn protected_with(algorithm: pdfcraft_cos::Algorithm, user: &str, owner: &str, permissions: i32) -> Vec<u8> {
     encrypted(fixture(2), algorithm, user, owner, permissions)
+}
+
+/// A one-page PDF that says `text`.
+fn one_page(text: &str) -> Vec<u8> {
+    let s = pdfcraft_engine::Session::new();
+    s.create_from_text("t", text).unwrap().as_ref().clone()
 }
 
 /// `bytes` rewritten encrypted.

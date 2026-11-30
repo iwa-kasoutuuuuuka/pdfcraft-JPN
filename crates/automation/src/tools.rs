@@ -42,6 +42,11 @@ fn path(what: &str) -> Value {
     json!({ "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": format!("{what}: 1-based positions from the top level, e.g. [2, 1] = the first child of the second bookmark.") })
 }
 
+/// The password of another file whose pages a tool takes.
+fn source_password() -> Value {
+    json!({ "type": "string", "description": "Opens the other file if it is encrypted: its open password, or its permissions password where its security doesn't allow copying pages. Never echoed back." })
+}
+
 fn path_arg() -> Value {
     json!({ "type": "string", "description": "A file path (relative to --root when set)." })
 }
@@ -330,7 +335,7 @@ pub fn tools() -> Vec<ToolDef> {
             )),
         t("page_insert_file", "Insert pages from a file", "Insert pages of another PDF so the first becomes page `at`. Its bookmarks come along, collapsed under one bookmark named after the file, placed among the document's bookmarks where the pages went. Undoable.")
             .cmd("page.insert")
-            .with(schema(json!({ "doc": doc(), "path": { "type": "string" }, "at": { "type": "integer", "minimum": 1 }, "pages": pages("of the source file (default: all)") }), &["doc", "path", "at"])),
+            .with(schema(json!({ "doc": doc(), "path": { "type": "string" }, "at": { "type": "integer", "minimum": 1 }, "pages": pages("of the source file (default: all)"), "password": source_password() }), &["doc", "path", "at"])),
         t("page_extract", "Extract pages", "Copy pages into a new PDF (links, bookmarks, fields and layers that belong to them come along). separate: true writes each page as its own file into out_dir; delete: true removes the pages from this document afterwards (undoable).")
             .cmd("page.extract")
             .with(schema(
@@ -1238,13 +1243,20 @@ pub fn tools() -> Vec<ToolDef> {
             }),
             &["doc"],
         )),
-        t("doc_unprotect", "Remove security", "Remove password security (the document must have been opened with its permissions password, or have none). Applied by the next doc_save. Undoable.")
+        t(
+            "doc_unlock",
+            "Unlock restrictions",
+            "Enter the permissions (owner) password of an open document, lifting its restrictions for this session (as opening it with that password does). The open password is not enough. The file keeps its security (doc_unprotect removes it); nothing is marked unsaved and there is no undo step. Does nothing, without checking the password, when the document is not encrypted or was already opened with its permissions password. The password is never echoed back.",
+        )
+        .cmd("protect.unlock")
+        .with(schema(json!({ "doc": doc(), "password": { "type": "string", "description": "The permissions (owner) password." } }), &["doc", "password"])),
+        t("doc_unprotect", "Remove security", "Remove password security (the document must have been opened or unlocked (doc_unlock) with its permissions password, or have none). Applied by the next doc_save. Undoable.")
             .cmd("protect.remove")
             .destructive()
             .with(schema(json!({ "doc": doc() }), &["doc"])),
         t("page_replace", "Replace pages", "Replace the content of pages with pages of another PDF (same count). Links, comments, form fields and bookmarks on the original pages stay, as in Acrobat. Undoable.")
             .cmd("page.replace")
-            .with(schema(json!({ "doc": doc(), "pages": pages("to replace"), "path": path_arg(), "from_pages": pages("of the other file, in order (default: its first pages)") }), &["doc", "pages", "path"])),
+            .with(schema(json!({ "doc": doc(), "pages": pages("to replace"), "path": path_arg(), "from_pages": pages("of the other file, in order (default: its first pages)"), "password": source_password() }), &["doc", "pages", "path"])),
         t("page_duplicate", "Duplicate pages", "Insert copies of pages so the first copy becomes page `at`, or after the last of them when `at` is left out (fonts and images are shared, not copied). Undoable.")
             .cmd("page.duplicate")
             .with(schema(json!({ "doc": doc(), "pages": pages("to duplicate"), "at": { "type": "integer", "minimum": 1 } }), &["doc", "pages"])),

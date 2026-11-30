@@ -1392,7 +1392,13 @@ fn replacing_a_page_after_layout_never_uploads_an_oversized_texture() {
     let request = RenderRequest { scale: 4.7, tag: scale_tag(4.7), ..Default::default() };
     app.views[0].frame_queue = vec![request];
     app.views[0].frame_visible.insert(0);
-    assert!(app.apply_edit(Edit::ReplacePages { pages: vec![0], name: "replacement.pdf".into(), bytes: replacement, src_pages: vec![0] }));
+    assert!(app.apply_edit(Edit::ReplacePages {
+        pages: vec![0],
+        name: "replacement.pdf".into(),
+        bytes: replacement,
+        src_pages: vec![0],
+        password: None
+    }));
     let doc = app.session.get(app.views[0].id).unwrap();
     assert_eq!((doc.info.pages[0].width, doc.info.pages[0].height), (400.0, 500.0));
     let edited_bytes = doc.bytes.clone();

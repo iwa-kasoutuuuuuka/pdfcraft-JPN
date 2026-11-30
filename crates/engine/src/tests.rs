@@ -1185,6 +1185,7 @@ fn reset_layers_returns_to_the_files_visibility() {
         pages: None,
         at: 1,
         field_conflicts: pdfcraft_organize::FieldConflicts::Rename,
+        password: None,
     };
     s.apply(id, edit).unwrap();
     let blue = s.get(id).unwrap().info.layers.iter().position(|l| l.name == "Blue").unwrap();
@@ -1260,6 +1261,7 @@ fn combine_extract_split_and_insert_from_file() {
             pages: Some(vec![1]),
             at: 1,
             field_conflicts: pdfcraft_organize::FieldConflicts::Rename,
+            password: None,
         },
     )
     .unwrap();
@@ -1275,6 +1277,7 @@ fn combine_extract_split_and_insert_from_file() {
             pages: None,
             at: 0,
             field_conflicts: pdfcraft_organize::FieldConflicts::Rename,
+            password: None,
         },
     );
     assert!(matches!(bad, Err(EditError::Source(_))));
@@ -1331,6 +1334,7 @@ fn insert_from_file_renames_colliding_fields_and_notes_it() {
             pages: None,
             at: 1,
             field_conflicts: pdfcraft_organize::FieldConflicts::Rename,
+            password: None,
         },
     )
     .unwrap();
@@ -1928,6 +1932,48 @@ fn unlocking_needs_the_permissions_password_not_the_open_password() {
     s.unlock(id, "anything").unwrap();
     let plain = s.open("p.pdf", None, Arc::new(fixture(1)), None).unwrap();
     s.unlock(plain, "anything").unwrap();
+}
+
+#[test]
+fn inserting_and_replacing_take_pages_of_protected_files_with_their_password() {
+    // (file, password that is not enough, password that is)
+    let cases = [
+        (protected("", "owner", 0b0100), None, "owner"),
+        (protected("open", "owner", 0b0100), Some("open"), "owner"),
+        (protected("open", "owner", -1), Some("nope"), "open"),
+    ];
+    for (bytes, refused, accepted) in cases {
+        let insert = |password: Option<&str>| Edit::InsertPagesFrom {
+            name: "locked.pdf".into(),
+            bytes: bytes.clone(),
+            pages: None,
+            at: 1,
+            field_conflicts: pdfcraft_organize::FieldConflicts::Rename,
+            password: password.map(Into::into),
+        };
+        let replace = |password: Option<&str>| Edit::ReplacePages {
+            pages: vec![0],
+            name: "locked.pdf".into(),
+            bytes: bytes.clone(),
+            src_pages: vec![1],
+            password: password.map(Into::into),
+        };
+        let (mut s, id) = session_with(1);
+        for password in [None, refused] {
+            for edit in [insert(password), replace(password)] {
+                assert!(matches!(s.apply(id, edit), Err(EditError::Source(_))), "{password:?} for {accepted:?}");
+            }
+        }
+        assert!(!s.get(id).unwrap().dirty, "a refused file changes nothing");
+        s.apply(id, replace(Some(accepted))).unwrap();
+        assert_eq!(page_texts(&s, id), ["Page 2"]);
+        s.apply(id, insert(Some(accepted))).unwrap();
+        assert_eq!(page_texts(&s, id), ["Page 2", "Page 1", "Page 2"]);
+        // The result isn't encrypted, and no password shows in an edit's debug output.
+        assert!(pdfcraft_cos::Document::open(s.save_bytes(id).unwrap()).unwrap().security().is_none());
+        let password = crate::SourcePassword::from("hunter2");
+        assert!(!format!("{password:?}").contains("hunter2"));
+    }
 }
 
 #[test]
@@ -4245,6 +4291,7 @@ fn create_and_reduce() {
             pages: None,
             at: 1,
             field_conflicts: pdfcraft_organize::FieldConflicts::Rename,
+            password: None,
         },
     )
     .unwrap();

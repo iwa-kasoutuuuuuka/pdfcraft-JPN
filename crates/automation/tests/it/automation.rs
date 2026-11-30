@@ -3084,6 +3084,63 @@ fn protecting_through_tools() {
     ok(&mut c, "doc_open", json!({ "path": "open.pdf" }));
 }
 
+#[test]
+fn unlocking_an_open_document_through_tools() {
+    let dir = workdir("unlock");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    ok(&mut a, "doc_protect", json!({ "doc": doc, "open_password": "open", "permissions_password": "boss" }));
+    ok(&mut a, "doc_save", json!({ "doc": doc, "path": "locked.pdf" }));
+
+    let mut b = auto(&dir);
+    let re = ok(&mut b, "doc_open", json!({ "path": "locked.pdf", "password": "open" }))["doc"].as_u64().unwrap();
+    let extract = json!({ "doc": re, "pages": [1], "out": "page.pdf" });
+    assert!(matches!(b.call("page_extract", &extract), Err(ToolError::Failed(_))));
+    assert!(matches!(b.call("doc_unlock", &json!({ "doc": re })), Err(ToolError::InvalidArgs(_))), "a password is required");
+    for wrong in ["open", "nope", ""] {
+        match b.call("doc_unlock", &json!({ "doc": re, "password": wrong })) {
+            Err(ToolError::Failed(m)) => assert!(m.contains("password is incorrect"), "{wrong:?}: {m}"),
+            other => panic!("{wrong:?} is refused: {other:?}"),
+        }
+    }
+    assert!(matches!(b.call("page_extract", &extract), Err(ToolError::Failed(_))), "still restricted");
+    let r = ok(&mut b, "doc_unlock", json!({ "doc": re, "password": "boss" }));
+    assert_eq!((r["security"]["protected"].as_bool(), r["security"]["assemble"].as_bool()), (Some(true), Some(true)));
+    assert_eq!(r["dirty"], false, "unlocking is not an edit");
+    assert!(!r.to_string().contains("boss"), "passwords are never echoed");
+    ok(&mut b, "page_extract", extract);
+    assert!(dir.join("page.pdf").exists());
+    assert_eq!(ok(&mut b, "doc_unprotect", json!({ "doc": re }))["security"]["protected"], false);
+}
+
+#[test]
+fn inserting_and_replacing_with_a_protected_file_take_its_password() {
+    let dir = workdir("protected-source");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    ok(&mut a, "doc_protect", json!({ "doc": doc, "open_password": "open", "permissions_password": "boss" }));
+    ok(&mut a, "doc_save", json!({ "doc": doc, "path": "locked.pdf" }));
+
+    let mut b = auto(&dir);
+    let opened = ok(&mut b, "doc_open", json!({ "path": "a.pdf" }));
+    let (doc, pages) = (opened["doc"].as_u64().unwrap(), opened["pages"].as_u64().unwrap());
+    for (tool, args) in [
+        ("page_insert_file", json!({ "doc": doc, "path": "locked.pdf", "at": 1, "pages": [1] })),
+        ("page_replace", json!({ "doc": doc, "path": "locked.pdf", "pages": [1] })),
+    ] {
+        assert!(matches!(b.call(tool, &args), Err(ToolError::Failed(_))), "{tool} without a password");
+        for (password, allowed) in [("nope", false), ("open", false), ("boss", true)] {
+            let mut args = args.clone();
+            args["password"] = json!(password);
+            match b.call(tool, &args) {
+                Ok(_) => assert!(allowed, "{tool} with {password:?}"),
+                Err(e) => assert!(!allowed && !e.to_string().contains(password), "{tool} with {password:?}: {e}"),
+            }
+        }
+    }
+    assert_eq!(ok(&mut b, "doc_info", json!({ "doc": doc }))["document"]["pages"].as_u64(), Some(pages + 1));
+}
+
 /// A document that allows changes but not copying: the tools that return a page's text refuse,
 /// or leave the text out where the tool also changes the page (a restyled paragraph, recognized
 /// words).

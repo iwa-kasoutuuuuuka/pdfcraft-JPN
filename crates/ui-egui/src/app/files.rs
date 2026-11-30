@@ -278,6 +278,7 @@ impl PdfCraftApp {
                         bytes,
                         stamp: pending.stamp,
                         input: String::new(),
+                        show: false,
                         error: password_error,
                         activate: pending.activate,
                         recovered: pending.recovered,
@@ -318,6 +319,7 @@ impl PdfCraftApp {
                     #[cfg(not(target_arch = "wasm32"))]
                     stamp,
                     input: String::new(),
+                    show: false,
                     error,
                     activate,
                     recovered: None,
