@@ -1093,9 +1093,15 @@ impl OcrJob {
     /// stops (the pages read so far are returned). Pages are rendered one after another on the
     /// calling thread and recognised on up to [`ocr_workers`] threads at once; the result is in
     /// page order whatever order the engines finish in.
-    pub fn run(self, recognizers: &Recognizers, mut progress: impl FnMut(usize, usize) -> bool) -> Vec<OcrPage> {
+    pub fn run(self, recognizers: &Recognizers, progress: impl FnMut(usize, usize) -> bool) -> Vec<OcrPage> {
+        let workers = ocr_workers(self.pages.len());
+        self.run_with(workers, recognizers, progress)
+    }
+
+    /// [`run`](Self::run) with the number of readers given (tests pin it, so they do not depend
+    /// on the machine's cores or `PDFCRAFT_OCR_THREADS`).
+    fn run_with(self, workers: usize, recognizers: &Recognizers, mut progress: impl FnMut(usize, usize) -> bool) -> Vec<OcrPage> {
         let total = self.pages.len();
-        let workers = ocr_workers(total);
         let mut steps = self.steps();
         // (position in the job, the page), put back in order at the end.
         let mut out: Vec<(usize, OcrPage)> = Vec::new();
@@ -2311,6 +2317,17 @@ mod tests {
     struct Slow {
         now: std::sync::atomic::AtomicUsize,
         most: std::sync::atomic::AtomicUsize,
+        /// When set, a page waits (up to 30 s) until a second page is being read, so two readers
+        /// working at once is certain whatever the machine's speed, not a matter of timing.
+        meet: bool,
+        seen: std::sync::Mutex<usize>,
+        bell: std::sync::Condvar,
+    }
+
+    impl Slow {
+        fn new(meet: bool) -> Self {
+            Slow { now: Default::default(), most: Default::default(), meet, seen: std::sync::Mutex::new(0), bell: std::sync::Condvar::new() }
+        }
     }
 
     impl Recognizer for Slow {
@@ -2327,7 +2344,15 @@ mod tests {
             use std::sync::atomic::Ordering::SeqCst;
             let n = self.now.fetch_add(1, SeqCst) + 1;
             self.most.fetch_max(n, SeqCst);
-            std::thread::sleep(std::time::Duration::from_millis(300));
+            if self.meet {
+                if let Ok(mut seen) = self.seen.lock() {
+                    *seen += 1;
+                    self.bell.notify_all();
+                    let _ = self.bell.wait_timeout_while(seen, std::time::Duration::from_secs(30), |n| *n < 2);
+                }
+            } else {
+                std::thread::sleep(std::time::Duration::from_millis(300));
+            }
             self.now.fetch_sub(1, SeqCst);
             Ok(vec![pdfcraft_ocr::Line { words: vec![pdfcraft_ocr::Word::new("page", [10.0, 10.0, 100.0, 30.0], "slow").with_confidence(90.0)] }])
         }
@@ -2342,35 +2367,29 @@ mod tests {
 ",
         );
         let bytes = s.create_from_text("t", &text).unwrap();
-        let bytes2 = bytes.clone();
-        let slow = Arc::new(Slow { now: Default::default(), most: Default::default() });
+        // Two readers are pinned (not taken from the machine's cores), and a page waits until a
+        // second one is being read: the overlap is certain, whatever the speed of the machine.
+        let slow = Arc::new(Slow::new(true));
         let r = Recognizers { primary: slow.clone(), secondary: None };
         let settings = OcrSettings { force_ocr: true, ..Default::default() };
+        let job = match FileJob::open("t.pdf", bytes, None, settings).ok() {
+            Some(Opened::Read(f)) => f.job,
+            _ => None,
+        }
+        .expect("the file has pages to read");
+        let expected = job.pages.len();
+        assert!(expected >= 4);
         let mut seen = Vec::new();
-        let out = recognize_file("t.pdf", bytes, None, settings, &r, |done, total| {
+        let pages_out = job.run_with(2, &r, |done, total| {
             seen.push((done, total));
             true
-        })
-        .unwrap();
-        let pages: Vec<usize> = out.pages.iter().map(|p| p.page).collect();
-        assert!(pages.len() >= 4, "{pages:?}");
-        // Every page of the file comes back, the last one included.
-        let expected = FileJob::open("t.pdf", bytes2, None, OcrSettings { force_ocr: true, ..Default::default() })
-            .ok()
-            .and_then(|o| match o {
-                Opened::Read(f) => f.job.map(|j| j.pages.len()),
-                Opened::Skipped(_) => None,
-            })
-            .unwrap_or(0);
-        assert!(expected >= 4);
+        });
+        let pages: Vec<usize> = pages_out.iter().map(|p| p.page).collect();
+        // Every page of the file comes back, the last one included, in page order.
         assert_eq!(pages, (0..expected).collect::<Vec<_>>());
         assert_eq!(seen.last().copied(), Some((expected, expected)));
-        assert!(pages.windows(2).all(|w| w[0] < w[1]), "{pages:?}");
-        assert!(out.pages.iter().all(|p| p.skipped.is_none() && p.words.len() == 1));
-        assert_eq!(seen.last().map(|(d, t)| d == t), Some(true));
-        if ocr_workers(pages.len()) > 1 {
-            assert!(slow.most.load(std::sync::atomic::Ordering::SeqCst) > 1, "the pages were read one at a time");
-        }
+        assert!(pages_out.iter().all(|p| p.skipped.is_none() && p.words.len() == 1));
+        assert!(slow.most.load(std::sync::atomic::Ordering::SeqCst) > 1, "the pages were read one at a time");
     }
 
     /// Stopping from the progress callback ends the job without hanging, with fewer pages.
@@ -2382,7 +2401,7 @@ mod tests {
 ",
         );
         let bytes = s.create_from_text("t", &text).unwrap();
-        let r = Recognizers { primary: Arc::new(Slow { now: Default::default(), most: Default::default() }), secondary: None };
+        let r = Recognizers { primary: Arc::new(Slow::new(false)), secondary: None };
         let settings = OcrSettings { force_ocr: true, ..Default::default() };
         let out = recognize_file("t.pdf", bytes, None, settings, &r, |done, _| done < 2).unwrap();
         assert!(out.pages.len() <= 6, "{}", out.pages.len());
