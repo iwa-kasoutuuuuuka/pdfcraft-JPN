@@ -102,7 +102,7 @@ pub fn preprocess(image: OcrImage, source_dpi: f32, options: &PreprocessOptions)
     // (b) Orientation: turn 90/180/270 scans upright (opt-in, skipped for small images).
     if options.auto_rotate {
         let (w, h) = (current.width, current.height);
-        let turns = detect_orientation(&current);
+        let turns = detect_orientation_shrunk(&current);
         if turns != 0 {
             current = rotate_quarter_turns(&current, turns);
             inverse = compose(&inverse, &inverse_quarter_turns(turns, w, h));
@@ -254,6 +254,16 @@ fn grayscale(image: &OcrImage) -> Vec<u8> {
 /// How the page must be turned (quarter turns, clockwise) to read upright.
 type QuarterTurns = u32;
 
+/// [`detect_orientation`] on a copy shrunk to at most [`SUGGEST_SIDE`] on a side, the size
+/// [`suggest`] judges: the call must not depend on the resolution a page was rendered at (at
+/// 300 dpi a spread page's fine print and table cells read differently from the same page at
+/// 100, and the same page was turned upside down by one and not by the other).
+fn detect_orientation_shrunk(image: &OcrImage) -> QuarterTurns {
+    let longest = f64::from(image.width.max(image.height));
+    let shrunk = if longest > SUGGEST_SIDE { resize_bilinear(image, SUGGEST_SIDE / longest).ok() } else { None };
+    detect_orientation(shrunk.as_ref().unwrap_or(image))
+}
+
 /// Detect the correction for pages scanned sideways or upside down. Method (documented,
 /// panic-free, no OCR): ink is everything darker than the midpoint between the darkest and
 /// lightest pixel; for each candidate correction (0/90/180/270 clockwise) the ink's row
@@ -285,8 +295,9 @@ fn detect_orientation_with(image: &OcrImage, quarter_turn_margin: f64) -> Quarte
     let gray = grayscale(image);
     let (Some(lo), Some(hi)) = (gray.iter().min(), gray.iter().max()) else { return 0 };
     let t = (*lo as u32 + *hi as u32) / 2;
-    let ink: Vec<bool> = gray.iter().map(|&g| (g as u32) < t).collect();
+    let mut ink: Vec<bool> = gray.iter().map(|&g| (g as u32) < t).collect();
     let (w, h) = (image.width as usize, image.height as usize);
+    drop_long_runs(&mut ink, w, h);
     let total: u64 = ink.iter().filter(|i| **i).count() as u64;
     if total == 0 {
         return 0;
@@ -325,6 +336,48 @@ fn detect_orientation_with(image: &OcrImage, quarter_turn_margin: f64) -> Quarte
             3
         } else {
             0
+        }
+    }
+}
+
+/// Clear the ink that is not text: table rules, index tabs and photographs make runs of ink far
+/// longer than any character stroke. A page of ruled tables or with dark tabs along its edge
+/// has its sharpest bands along those, so they would otherwise outvote the text and turn an
+/// upright page on its side. A run is dropped when it is longer than a thirtieth of the page's
+/// longest side, along a row or along a column. A small image is a crop of a line or a word,
+/// whose strokes are long beside it and which has no rules or tabs: it is left as it is.
+fn drop_long_runs(ink: &mut [bool], w: usize, h: usize) {
+    if w.max(h) < 400 {
+        return;
+    }
+    let limit = w.max(h) / 30;
+    let mut drop = vec![false; ink.len()];
+    let mark = |start: usize, step: usize, len: usize, drop: &mut [bool]| {
+        let mut run = 0usize;
+        for i in 0..=len {
+            if i < len && ink.get(start + i * step).copied().unwrap_or(false) {
+                run += 1;
+            } else {
+                if run > limit {
+                    for j in i - run..i {
+                        if let Some(d) = drop.get_mut(start + j * step) {
+                            *d = true;
+                        }
+                    }
+                }
+                run = 0;
+            }
+        }
+    };
+    for y in 0..h {
+        mark(y * w, 1, w, &mut drop);
+    }
+    for x in 0..w {
+        mark(x, w, h, &mut drop);
+    }
+    for (on, d) in ink.iter_mut().zip(&drop) {
+        if *d {
+            *on = false;
         }
     }
 }
@@ -1147,6 +1200,24 @@ mod tests {
             }
         }
         img
+    }
+
+    /// Table rules and dark index tabs run far longer than any stroke, and they band sharply on
+    /// the column axis: they must not outvote the text and turn an upright page on its side
+    /// (a catalogue spread with side tabs and ruled spec tables was read 270 degrees off).
+    #[test]
+    fn rules_and_tabs_do_not_turn_an_upright_page() {
+        let mut page = yokogaki_page();
+        for i in 0..12u32 {
+            fill(&mut page, 90 + i * 65, 100, 3, 1250); // a vertical table rule
+        }
+        fill(&mut page, 0, 200, 30, 800); // an index tab along the edge
+        assert_eq!(detect_orientation(&page), 0, "the plain detector");
+        let got = suggest(&page, PreprocessOptions::default());
+        assert!(!got.auto_rotate, "{got:?}");
+        // The page is still judged by its text: the same page on its side is turned back.
+        let on_its_side = turned(&page, 1);
+        assert_ne!(detect_orientation(&on_its_side), 0);
     }
 
     /// A vertical Japanese page is upright: its columns band sharply on the column axis, but
