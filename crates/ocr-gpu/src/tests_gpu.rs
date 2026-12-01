@@ -5,14 +5,40 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::sync::{Arc, OnceLock};
+use std::ops::Deref;
+use std::sync::{Arc, OnceLock, PoisonError, RwLock, RwLockReadGuard};
 use std::task::{Context, Poll, Waker};
+use std::time::Duration;
 
 use pdfcraft_ocr::ppocr::{Network, best_of, cpu_network};
 
 use crate::exec::{Gpu, Net};
 use crate::testmodel::{A, M, input};
 use crate::{ir, onnx};
+
+/// How long a submission may take on a software adapter. WARP takes 20 to 50 seconds over the
+/// first run of a new kernel (milliseconds after that), which a GPU's limit counts as hung. The
+/// program never reads on one ([`crate::GpuContext`] refuses it), so its limit stays as it is.
+const SOFTWARE_TIMEOUT: Duration = Duration::from_secs(600);
+
+/// Held for reading by the tests on the shared device, and for writing by a test with a device
+/// of its own: WARP can crash the whole process (an access violation in `d3d10warp.dll`) when
+/// two devices work at once.
+static DEVICES: RwLock<()> = RwLock::new(());
+
+/// The shared device, with no other device at work while this is held.
+struct Shared {
+    gpu: Arc<Gpu>,
+    _turn: RwLockReadGuard<'static, ()>,
+}
+
+impl Deref for Shared {
+    type Target = Arc<Gpu>;
+
+    fn deref(&self) -> &Arc<Gpu> {
+        &self.gpu
+    }
+}
 
 fn ready<F: std::future::Future>(fut: F) -> Option<F::Output> {
     let mut fut = std::pin::pin!(fut);
@@ -27,12 +53,14 @@ fn ready<F: std::future::Future>(fut: F) -> Option<F::Output> {
 }
 
 /// A device for the tests: a GPU if there is one, else a software adapter.
-pub fn device() -> Option<Arc<Gpu>> {
+fn device() -> Option<Shared> {
     static DEVICE: OnceLock<Option<Arc<Gpu>>> = OnceLock::new();
-    DEVICE.get_or_init(new_device).clone()
+    let turn = DEVICES.read().unwrap_or_else(PoisonError::into_inner);
+    let gpu = DEVICE.get_or_init(new_device).clone()?;
+    Some(Shared { gpu, _turn: turn })
 }
 
-/// A device of its own (for a test that destroys it).
+/// A device of its own (for a test that destroys it, which holds [`DEVICES`] for writing).
 fn new_device() -> Option<Arc<Gpu>> {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let adapter = [false, true].into_iter().find_map(|fallback| {
@@ -59,7 +87,9 @@ fn new_device() -> Option<Arc<Gpu>> {
     }))?
     .ok()?;
     eprintln!("GPU tests on {} ({:?}, {:?})", info.name, info.backend, info.device_type);
-    Some(Arc::new(Gpu::new(device, queue)))
+    let gpu = Gpu::new(device, queue);
+    let software = info.device_type == wgpu::DeviceType::Cpu;
+    Some(Arc::new(if software { gpu.with_submit_timeout(SOFTWARE_TIMEOUT) } else { gpu }))
 }
 
 macro_rules! gpu_or_skip {
@@ -321,7 +351,7 @@ fn the_real_models_agree_with_the_cpu() {
     };
     let det = std::fs::read(&models.detection).unwrap();
     let rec = std::fs::read(&models.recognition).unwrap();
-    let (gd, gr) = crate::networks_on(gpu, &det, &rec).unwrap();
+    let (gd, gr) = crate::networks_on(gpu.clone(), &det, &rec).unwrap();
     let (cd, cr) = (cpu_network(det).unwrap(), cpu_network(rec).unwrap());
     for dims in [[1, 3, 64, 64], [1, 3, 672, 480]] {
         let want = cd.run(dims, input(dims)).unwrap();
@@ -367,6 +397,7 @@ fn an_operator_without_a_kernel_is_named() {
 /// used to escape the run.
 #[test]
 fn a_lost_device_is_an_error_not_a_panic() {
+    let _turn = DEVICES.write().unwrap_or_else(PoisonError::into_inner);
     let Some(gpu) = new_device() else {
         eprintln!("skipped: no wgpu adapter on this machine");
         return;
@@ -374,7 +405,7 @@ fn a_lost_device_is_an_error_not_a_panic() {
     let m = sequence_model();
     let n = net(&gpu, &m.bytes());
     let dims = [1, 3, 6, 40];
-    assert!(n.run(dims, input(dims)).is_ok());
+    n.run(dims, input(dims)).unwrap();
     gpu.device.destroy();
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (n.run(dims, input(dims)).is_err(), n.run_best(dims, input(dims)).is_err())));
     assert_eq!(r.ok(), Some((true, true)), "a run on a lost device must be an error, not a panic");
