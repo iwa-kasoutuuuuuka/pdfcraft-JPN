@@ -316,7 +316,7 @@ impl PpOcrModels {
         #[cfg(not(target_arch = "wasm32"))]
         let fetched = crate::ppocr_install::user_dir().map(|root| crate::ppocr_install::installed_dir(&root));
         #[cfg(target_arch = "wasm32")]
-        let fetched = None;
+        let fetched: Option<PathBuf> = None;
         Self::first_in(fetched.as_deref(), &crate::Models::search_dirs())
     }
 
