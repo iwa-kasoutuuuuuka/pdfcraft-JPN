@@ -203,6 +203,19 @@ fn cancelling_part_way_stops_soon_and_leaves_nothing() {
     }
 }
 
+/// A transfer that goes on past the deadline is stopped with an error that says why, and
+/// leaves nothing.
+#[test]
+fn a_transfer_past_the_deadline_is_stopped() {
+    let (server, dir) = (serve(Serve::Slow), tempfile::tempdir().unwrap());
+    let fetch = HttpFetch::new().unwrap().with_deadline(Duration::from_millis(300));
+    let start = Instant::now();
+    let e = install(dir.path(), &files(&server), &fetch, &mut |_, _| true).unwrap_err();
+    assert!(matches!(&e, InstallError::Fetch(_, why) if why.contains("longer than")), "{e:?}");
+    assert!(start.elapsed() < Duration::from_secs(7), "{:?}", start.elapsed());
+    assert_nothing_left(dir.path());
+}
+
 /// Plain HTTP to another computer is refused before anything connects.
 #[test]
 fn plain_http_is_refused() {
