@@ -352,7 +352,7 @@ fn drop_long_runs(ink: &mut [bool], w: usize, h: usize) {
     }
     let limit = w.max(h) / 30;
     let mut drop = vec![false; ink.len()];
-    let mut mark = |start: usize, step: usize, len: usize, drop: &mut Vec<bool>| {
+    let mark = |start: usize, step: usize, len: usize, drop: &mut [bool]| {
         let mut run = 0usize;
         for i in 0..=len {
             if i < len && ink.get(start + i * step).copied().unwrap_or(false) {
