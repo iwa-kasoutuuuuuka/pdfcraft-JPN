@@ -129,6 +129,8 @@ pub struct Gpu {
     pipelines: Mutex<HashMap<Shader, Arc<wgpu::ComputePipeline>>>,
     /// Work (multiply-adds) per submission, adjusted to [`SLICE`].
     pace: Mutex<f64>,
+    /// How long one submission may take: [`SUBMIT_TIMEOUT`], except in tests.
+    submit_timeout: Duration,
 }
 
 impl Gpu {
@@ -148,7 +150,15 @@ impl Gpu {
             storage_per_stage: l.max_storage_buffers_per_shader_stage,
             pipelines: Mutex::new(HashMap::new()),
             pace: Mutex::new(2.0e9),
+            submit_timeout: SUBMIT_TIMEOUT,
         }
+    }
+
+    /// The same device with another limit on a submission (tests).
+    #[cfg(test)]
+    pub fn with_submit_timeout(mut self, limit: Duration) -> Gpu {
+        self.submit_timeout = limit;
+        self
     }
 
     pub fn limits(&self) -> plan::Limits {
@@ -187,9 +197,9 @@ impl Gpu {
         Ok(p)
     }
 
-    /// Wait for `index`, failing after [`SUBMIT_TIMEOUT`].
+    /// Wait for `index`, failing after the limit on a submission.
     fn wait(&self, index: wgpu::SubmissionIndex) -> Result<(), OcrError> {
-        poll(&self.device, wgpu::PollType::Wait { submission_index: Some(index), timeout: Some(SUBMIT_TIMEOUT) })
+        poll(&self.device, wgpu::PollType::Wait { submission_index: Some(index), timeout: Some(self.submit_timeout) })
     }
 
     fn storage(&self, len: usize, label: &str) -> wgpu::Buffer {
