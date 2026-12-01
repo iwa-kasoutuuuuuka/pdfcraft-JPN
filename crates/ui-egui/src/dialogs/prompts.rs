@@ -295,13 +295,14 @@ enum PasswordAnswer {
     Cancel,
 }
 
-/// A password box: a lock, a title, a message, the masked field, an error and two buttons.
+/// A password box: a lock, a title, a message, the field (masked unless `show`) with a button that
+/// shows or hides what is typed, an error and two buttons.
 fn password_modal(
     ctx: &egui::Context,
     id: &str,
     title: &str,
     message: String,
-    input: &mut String,
+    (input, show): (&mut String, &mut bool),
     error: Option<&str>,
     ok: &str,
 ) -> Option<PasswordAnswer> {
@@ -316,7 +317,18 @@ fn password_modal(
         ui.add_space(6.0);
         ui.add(egui::Label::new(message).wrap());
         ui.add_space(8.0);
-        let r = ui.add(widgets::line(input).password(true).hint_text(tl!("Password")).desired_width(f32::INFINITY));
+        // One field tall: centring in all the height that is left would stretch the box.
+        let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+        let r = ui
+            .allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
+                let (icon, tip) = if *show { ("eye-off", tl!("Hide password")) } else { ("eye", tl!("Show password")) };
+                let toggled = crate::icons::button(ui, icon, 26.0, false, tip).clicked();
+                // The field takes the rest of the row.
+                let r = ui.add(widgets::line(input).password(!*show).hint_text(tl!("Password")).desired_width(f32::INFINITY));
+                *show ^= toggled;
+                r
+            })
+            .inner;
         // Enter submits. The field keeps focus, so check the key while it is focused as well as
         // on the frame focus is lost.
         if (r.has_focus() || r.lost_focus()) && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
@@ -349,7 +361,15 @@ fn password_modal(
 pub(super) fn password(app: &mut PdfCraftApp, ctx: &egui::Context) {
     let Some(prompt) = app.password_prompt.as_mut() else { return };
     let message = crate::i18n::fmt(tl!("“{name}” is protected. Enter a password to open it."), &[("name", &prompt.name)]);
-    match password_modal(ctx, "password", tl!("Password required"), message, &mut prompt.input, prompt.error.as_deref(), tl!("Open")) {
+    match password_modal(
+        ctx,
+        "password",
+        tl!("Password required"),
+        message,
+        (&mut prompt.input, &mut prompt.show),
+        prompt.error.as_deref(),
+        tl!("Open"),
+    ) {
         Some(PasswordAnswer::Submit) => {
             let pw = prompt.input.clone();
             app.submit_password(Some(pw));
@@ -364,12 +384,40 @@ pub(super) fn unlock(app: &mut PdfCraftApp, ctx: &egui::Context) {
     let Some(prompt) = app.unlock_prompt.as_mut() else { return };
     let message =
         crate::i18n::fmt(tl!("“{name}” has security restrictions. Enter its permissions password to lift them."), &[("name", &prompt.name)]);
-    match password_modal(ctx, "unlock", tl!("Permissions password"), message, &mut prompt.input, prompt.error.as_deref(), tl!("Unlock")) {
+    match password_modal(
+        ctx,
+        "unlock",
+        tl!("Permissions password"),
+        message,
+        (&mut prompt.input, &mut prompt.show),
+        prompt.error.as_deref(),
+        tl!("Unlock"),
+    ) {
         Some(PasswordAnswer::Submit) => {
             let pw = prompt.input.clone();
             app.submit_unlock(Some(pw));
         }
         Some(PasswordAnswer::Cancel) => app.submit_unlock(None),
+        None => {}
+    }
+}
+
+/// The password of a protected file picked for Insert pages or Replace pages.
+pub(super) fn source_password(app: &mut PdfCraftApp, ctx: &egui::Context) {
+    let Some(prompt) = app.source_prompt.as_mut() else { return };
+    let (title, message, ok) = match prompt.lock {
+        crate::CombineLock::Open => (tl!("Password required"), tl!("“{name}” is protected. Enter a password to open it."), tl!("Open")),
+        crate::CombineLock::Permissions => {
+            (tl!("Permissions password"), tl!("“{name}” has security restrictions. Enter its permissions password to lift them."), tl!("Unlock"))
+        }
+    };
+    let message = crate::i18n::fmt(message, &[("name", &prompt.name)]);
+    match password_modal(ctx, "source_password", title, message, (&mut prompt.input, &mut prompt.show), prompt.error.as_deref(), ok) {
+        Some(PasswordAnswer::Submit) => {
+            let pw = prompt.input.clone();
+            app.submit_source_password(Some(pw));
+        }
+        Some(PasswordAnswer::Cancel) => app.submit_source_password(None),
         None => {}
     }
 }

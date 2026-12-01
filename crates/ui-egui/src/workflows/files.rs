@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use pdfcraft_engine::{DocId, Edit, SplitBy};
 
+use super::source_prompt::{InsertRun, needed_password};
 use crate::PdfCraftApp;
 
 /// Why files were picked.
@@ -111,6 +112,8 @@ fn files_picker(purpose: FilePurpose) -> rfd::AsyncFileDialog {
 pub struct ReplaceDraft {
     pub name: String,
     pub bytes: Arc<Vec<u8>>,
+    /// Opens the file, if it is encrypted.
+    pub(crate) password: Option<pdfcraft_engine::SourcePassword>,
     pub src_pages: usize,
     pub from: usize,
     pub to: usize,
@@ -619,19 +622,27 @@ impl PdfCraftApp {
 
     /// Open the Replace Pages dialog for `bytes`, replacing the selection (or the current page).
     pub fn start_replace(&mut self, name: String, bytes: Vec<u8>) {
+        self.open_replace_dialog(name, Arc::new(bytes), None);
+    }
+
+    /// [`Self::start_replace`] for a file opened with `password`. A protected file without one
+    /// asks for it first.
+    pub(super) fn open_replace_dialog(&mut self, name: String, bytes: Arc<Vec<u8>>, password: Option<pdfcraft_engine::SourcePassword>) {
         let Some(i) = self.active else { return };
-        let bytes = Arc::new(bytes);
-        let src_pages = match self.session.page_count_of(&name, &bytes) {
+        let src_pages = match self.session.page_count_of(&name, &bytes, password.as_ref()) {
             Ok(n) => n,
             Err(e) => {
-                self.notify_fmt("Couldn't use {name}: {e}", &[("name", &name), ("e", &e.to_string())]);
+                match needed_password(&bytes).filter(|_| password.is_none()) {
+                    Some(lock) => self.ask_replace_password(name, bytes, lock),
+                    None => self.notify_fmt("Couldn't use {name}: {e}", &[("name", &name), ("e", &e.to_string())]),
+                }
                 return;
             }
         };
         let pages = self.views[i].target_pages();
         let (from, to) = (pages.first().map_or(1, |p| p + 1), pages.last().map_or(1, |p| p + 1));
         let target = self.pick_target(self.active_ids().map(|(_, id)| id));
-        self.replace_draft = Some(ReplaceDraft { name, bytes, src_pages, from, to, src_from: 1, pages, range_edited: false, target });
+        self.replace_draft = Some(ReplaceDraft { name, bytes, password, src_pages, from, to, src_from: 1, pages, range_edited: false, target });
         self.dialog = Some(crate::Dialog::ReplacePages);
     }
 
@@ -647,7 +658,8 @@ impl PdfCraftApp {
     }
 
     /// [`Self::insert_files`] for files read as their turn comes: one that can't be read is skipped
-    /// and named.
+    /// and named. A protected one is inserted in its place once its password is entered, which is
+    /// asked for after the others are in.
     pub(crate) fn insert_each<I>(&mut self, files: I)
     where
         I: IntoIterator<Item = Result<(String, Vec<u8>), (String, String)>>,
@@ -656,8 +668,7 @@ impl PdfCraftApp {
         let (id, chosen) = (view.id, view.insert_at.take());
         let after = view.target_pages().last().map_or(0, |p| p + 1);
         let count = self.session.get(id).map_or(0, |d| d.info.pages.len());
-        let start = chosen.unwrap_or(after).min(count);
-        let mut at = start;
+        let mut run = InsertRun::new(chosen.unwrap_or(after).min(count));
         for file in files {
             let (name, bytes) = match file {
                 Ok(file) => file,
@@ -666,28 +677,20 @@ impl PdfCraftApp {
                     continue;
                 }
             };
-            let converted =
-                self.session.convert_to_pdf(&name, &Arc::new(bytes)).and_then(|(_, pdf)| Ok((self.session.page_count_of(&name, &pdf)?, pdf)));
-            match converted {
-                Ok((pages, bytes)) => {
-                    if self.apply_edit(Edit::InsertPagesFrom {
-                        name,
-                        bytes,
-                        pages: None,
-                        at,
-                        field_conflicts: pdfcraft_engine::FieldConflicts::Rename,
-                    }) {
-                        at = at.saturating_add(pages);
+            let bytes = Arc::new(bytes);
+            match self.session.convert_to_pdf(&name, &bytes) {
+                Ok((_, pdf)) => {
+                    if let Some(pages) = self.insert_source(name, pdf, run.end(), None) {
+                        run.inserted(pages);
                     }
                 }
-                Err(e) => self.notify_error(e),
+                Err(e) => match needed_password(&bytes) {
+                    Some(lock) => run.wait_for(name, bytes, lock),
+                    None => self.notify_error(e),
+                },
             }
         }
-        if at > start
-            && let Some(view) = self.active.and_then(|i| self.views.get_mut(i))
-        {
-            view.select_pages(&(start..at).collect::<Vec<_>>());
-        }
+        self.continue_insert(run);
     }
 
     /// Show Extract pages, its file name filled in with the active document's (#737) and no

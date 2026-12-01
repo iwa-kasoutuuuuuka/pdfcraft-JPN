@@ -351,6 +351,8 @@ pub struct PasswordPrompt {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) stamp: Option<file_watch::Stamp>,
     pub input: String,
+    /// What is typed is shown instead of masked.
+    pub show: bool,
     pub error: Option<String>,
     /// A late startup file must stay in the background even after it is unlocked.
     pub(crate) activate: bool,
@@ -385,6 +387,8 @@ pub struct UnlockPrompt {
     pub doc: DocId,
     pub name: String,
     pub input: String,
+    /// What is typed is shown instead of masked.
+    pub show: bool,
     pub error: Option<String>,
     /// The command to run once unlocked (Protect using password, Remove security), if any.
     pub then: Option<&'static str>,
@@ -393,7 +397,7 @@ pub struct UnlockPrompt {
 impl UnlockPrompt {
     /// Ask for document `doc`'s permissions password, then run command `then`, if any.
     pub(crate) fn new(doc: &pdfcraft_engine::Document, then: Option<&'static str>) -> Self {
-        Self { doc: doc.id, name: doc.name.clone(), input: String::new(), error: None, then }
+        Self { doc: doc.id, name: doc.name.clone(), input: String::new(), show: false, error: None, then }
     }
 }
 

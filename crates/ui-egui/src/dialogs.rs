@@ -28,7 +28,7 @@ pub(super) mod word_count_ui;
 mod tests;
 
 pub(crate) use prompts::{PromptButton, save_prompt_key};
-use prompts::{full_screen_prompt, link_prompt, password, remote_link_prompt, save_prompt, unlock};
+use prompts::{full_screen_prompt, link_prompt, password, remote_link_prompt, save_prompt, source_password, unlock};
 
 const INFO_KEYS: [&str; 4] = ["Title", "Author", "Subject", "Keywords"];
 
@@ -99,6 +99,7 @@ pub fn show(app: &mut PdfCraftApp, ctx: &egui::Context) {
 /// Draw the active modal dialog and apply the action the user chose.
 fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
     password(app, ctx);
+    source_password(app, ctx);
     save_prompt(app, ctx);
     link_prompt(app, ctx);
     remote_link_prompt(app, ctx);
@@ -1917,6 +1918,7 @@ fn finish_requests(app: &mut PdfCraftApp, dialog: Dialog, modal_closed: bool, re
             name: d.name.clone(),
             bytes: d.bytes.clone(),
             src_pages: (d.src_from - 1..d.src_from - 1 + n).collect(),
+            password: d.password.clone(),
         });
     }
     // A print or save that fails keeps the dialog open, with the reason in a notice.

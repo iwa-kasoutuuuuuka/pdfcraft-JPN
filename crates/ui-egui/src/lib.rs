@@ -542,6 +542,8 @@ pub struct PdfCraftApp {
     /// Copy of a whole document's text (#2639) whose pages are being read off the UI thread.
     document_copy: Option<DocumentCopy>,
     pub unlock_prompt: Option<UnlockPrompt>,
+    /// The password of a file picked for Insert pages or Replace pages.
+    pub source_prompt: Option<workflows::source_prompt::SourcePrompt>,
     pub full_screen: bool,
     /// Files delivered asynchronously (web drag-and-drop, web file picker).
     pub inbox: Inbox,

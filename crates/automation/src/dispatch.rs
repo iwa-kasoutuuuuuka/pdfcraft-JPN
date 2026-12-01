@@ -307,7 +307,8 @@ impl Automation {
                     Some(p) => one_based(&p)?,
                     None => (0..pages.len()).collect(),
                 };
-                self.apply(&a, Edit::ReplacePages { pages, name, bytes, src_pages })?
+                let password = a.opt_str("password")?.map(Into::into);
+                self.apply(&a, Edit::ReplacePages { pages, name, bytes, src_pages, password })?
             }
             "page_duplicate" => {
                 let pages = self.pages(&a, "pages")?;
@@ -703,6 +704,14 @@ impl Automation {
             "doc_export_images" | "doc_export_text" | "doc_export_all_images" => self.export(name, &a)?,
             "doc_header_footer" | "doc_watermark" | "doc_background" | "doc_printer_marks" | "doc_remove_marks" => self.marks(name, &a)?,
             "doc_backdrops" => self.backdrops(&a)?,
+            "doc_unlock" => {
+                let id = self.doc(&a)?.id;
+                self.session.unlock(id, a.str("password")?).map_err(failed)?;
+                let doc = self.doc(&a)?;
+                let mut out = summary(doc);
+                out["security"] = security(doc);
+                out
+            }
             "doc_unprotect" => {
                 let mut out = self.apply(&a, Edit::RemoveProtection)?;
                 out["security"] = security(self.doc(&a)?);

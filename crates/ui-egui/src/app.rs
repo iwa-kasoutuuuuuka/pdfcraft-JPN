@@ -190,6 +190,7 @@ impl PdfCraftApp {
             password_prompt: None,
             document_copy: None,
             unlock_prompt: None,
+            source_prompt: None,
             full_screen: false,
             inbox: Default::default(),
             startup_inbox: Default::default(),
@@ -396,6 +397,7 @@ impl PdfCraftApp {
             || self.close_request.is_some()
             || self.password_prompt.is_some()
             || self.unlock_prompt.is_some()
+            || self.source_prompt.is_some()
             || self.pending_link.is_some()
             || self.pending_remote_link.is_some()
             || self.updates.open
@@ -612,6 +614,7 @@ impl PdfCraftApp {
         let opening = false;
         if !opening
             && self.password_prompt.is_none()
+            && self.source_prompt.is_none()
             && self.image_import.is_none()
             && self.dialog.is_none()
             && self.close_request.is_none()

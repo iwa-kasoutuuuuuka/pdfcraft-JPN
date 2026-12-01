@@ -1,6 +1,6 @@
 use super::{
     Arc, CombineSource, Combined, DataFormat, DocId, EditError, Hairlines, HairlinesFixed, Hidden, ImageResolution, LOW_RESOLUTION_PRINT_DPI,
-    OptimizeReport, SaveOptions, Session, SourceKind, SplitPart, decode_text, guard, open_source, open_source_with, optimize, print,
+    OptimizeReport, SaveOptions, Session, SourceKind, SourcePassword, SplitPart, decode_text, guard, open_source, open_source_with, optimize, print,
     print_layer_states, print_raster, set_default_layer_state, source_kind, writable, write_full,
 };
 
@@ -17,9 +17,10 @@ pub struct VerticalSummary {
 }
 
 impl Session {
-    /// The page count of another PDF (Replace Pages, Insert Pages dialogs).
-    pub fn page_count_of(&self, name: &str, bytes: &Arc<Vec<u8>>) -> Result<usize, EditError> {
-        Ok(pdfcraft_organize::page_count(&open_source(name, bytes)?)?)
+    /// The page count of another PDF (Replace Pages, Insert Pages dialogs), opened with
+    /// `password` if it is encrypted. Fails when its pages may not be copied.
+    pub fn page_count_of(&self, name: &str, bytes: &Arc<Vec<u8>>, password: Option<&SourcePassword>) -> Result<usize, EditError> {
+        Ok(pdfcraft_organize::page_count(&open_source_with(name, bytes, password.map(SourcePassword::as_str))?)?)
     }
 
     /// A new blank document (Create ▸ Blank page).

@@ -5,9 +5,9 @@ use std::sync::Arc;
 use crate::{
     AddedContent, AddedText, Background, BorderShape, BoxSpec, EditError, FieldProps, FieldValue, FillMark, Hairlines, HeaderFooter, Hidden,
     ImageEdit, InitialView, Label, LineEnding, LinkAction, LinkStyle, MarkFile, MarkKind, Markup, NewAnnotation, NewField, NoteIcon, ObjectTarget,
-    PageBox, PrinterMarks, Protection, ReviewState, Rgb, Shape, Standard, Style, TabOrder, TransitionSpec, Watermark, a11y, copy_image,
-    decode_data_file, embed_image, field_table, fit_picture, image_content_type, is_xfa_data_file, js, mark_source, measure, model_poster,
-    open_source, strip_xfa, unrestricted, xfa, xfa_after_data_change,
+    PageBox, PrinterMarks, Protection, ReviewState, Rgb, Shape, SourcePassword, Standard, Style, TabOrder, TransitionSpec, Watermark, a11y,
+    copy_image, decode_data_file, embed_image, field_table, fit_picture, image_content_type, is_xfa_data_file, js, mark_source, measure,
+    model_poster, open_source_with, strip_xfa, unrestricted, xfa, xfa_after_data_change,
 };
 
 mod labels;
@@ -52,6 +52,9 @@ pub enum Edit {
         name: String,
         bytes: Arc<Vec<u8>>,
         src_pages: Vec<usize>,
+        /// Opens the other PDF when it is encrypted (its owner password where its security
+        /// doesn't allow copying pages).
+        password: Option<SourcePassword>,
     },
     /// Set Page Boxes / Crop: set (or reset) one box on `pages`.
     SetPageBox {
@@ -77,6 +80,8 @@ pub enum Edit {
         at: usize,
         /// How a form field whose name the document already uses is kept separate.
         field_conflicts: pdfcraft_organize::FieldConflicts,
+        /// As [`Edit::ReplacePages`]'s.
+        password: Option<SourcePassword>,
     },
     /// Add a bookmark to `page` as child `index` of the bookmark at `parent` (`[]` = top level).
     /// It goes to the user-space point (`left`, `top`) of the page at the reader's zoom, and

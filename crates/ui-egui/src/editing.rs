@@ -751,6 +751,7 @@ impl PdfCraftApp {
             pages: Some(clip.pages.clone()),
             at,
             field_conflicts,
+            password: None,
         }) {
             self.views[i].select_pages(&(at..at + count).collect::<Vec<_>>());
         }

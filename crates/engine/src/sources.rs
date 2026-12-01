@@ -7,6 +7,29 @@ use crate::{EditError, SourceProblem};
 /// A file to combine: its name (the bookmark title), bytes, and page range (`None`: all).
 pub type CombineSource = (String, Arc<Vec<u8>>, Option<String>);
 
+/// The password (user or owner) that opens an encrypted file whose pages an edit takes.
+#[derive(Clone, PartialEq, Eq)]
+pub struct SourcePassword(String);
+
+impl SourcePassword {
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for SourcePassword {
+    fn from(password: &str) -> Self {
+        Self(password.to_owned())
+    }
+}
+
+impl std::fmt::Debug for SourcePassword {
+    // Never print passwords (edits end up in logs and error messages).
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("…")
+    }
+}
+
 /// What a combine produced: the new PDF bytes, and the fields renamed to keep colliding names
 /// separate (old fully-qualified name → new one), in order across the sources.
 #[derive(Debug)]
