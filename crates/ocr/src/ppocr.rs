@@ -308,13 +308,21 @@ impl PpOcrModels {
         (m.detection.is_file() && m.recognition.is_file() && m.dictionary.is_file()).then_some(m)
     }
 
-    /// Look for them where [`crate::Models::find`] looks for the ocrs models, then where the
-    /// user had them downloaded ([`crate::ppocr_install`]).
+    /// Look first where the user had them downloaded ([`crate::ppocr_install`]: that folder is
+    /// only ever filled with files whose SHA-256 was checked, so a set found elsewhere, maybe
+    /// an old or partial one, must not hide it), then where [`crate::Models::find`] looks for
+    /// the ocrs models.
     pub fn find() -> Option<PpOcrModels> {
-        let found = crate::Models::search_dirs().iter().find_map(|d| Self::in_dir(d));
         #[cfg(not(target_arch = "wasm32"))]
-        let found = found.or_else(|| Self::in_dir(&crate::ppocr_install::installed_dir(&crate::ppocr_install::user_dir()?)));
-        found
+        let fetched = crate::ppocr_install::user_dir().map(|root| crate::ppocr_install::installed_dir(&root));
+        #[cfg(target_arch = "wasm32")]
+        let fetched = None;
+        Self::first_in(fetched.as_deref(), &crate::Models::search_dirs())
+    }
+
+    /// The set in `fetched`, else the first complete one of `others`.
+    fn first_in(fetched: Option<&Path>, others: &[PathBuf]) -> Option<PpOcrModels> {
+        fetched.and_then(Self::in_dir).or_else(|| others.iter().find_map(|d| Self::in_dir(d)))
     }
 }
 
@@ -1163,6 +1171,24 @@ mod tests {
         std::fs::write(dir.path().join(PPOCR_DICTIONARY), b"x").unwrap();
         let models = PpOcrModels::in_dir(dir.path()).unwrap();
         assert!(matches!(PpOcr::load(&models), Err(OcrError::Load(..))));
+    }
+
+    #[test]
+    fn a_fetched_set_is_not_hidden_by_one_found_elsewhere() {
+        let make = || {
+            let d = tempfile::tempdir().unwrap();
+            for f in [PPOCR_DETECTION_MODEL, PPOCR_RECOGNITION_MODEL, PPOCR_DICTIONARY] {
+                std::fs::write(d.path().join(f), b"x").unwrap();
+            }
+            d
+        };
+        let (fetched, other) = (make(), make());
+        let others = [other.path().to_path_buf()];
+        assert_eq!(PpOcrModels::first_in(Some(fetched.path()), &others), PpOcrModels::in_dir(fetched.path()));
+        // Nothing fetched, or only part of it: the other set is used.
+        assert_eq!(PpOcrModels::first_in(None, &others), PpOcrModels::in_dir(other.path()));
+        std::fs::remove_file(fetched.path().join(PPOCR_DICTIONARY)).unwrap();
+        assert_eq!(PpOcrModels::first_in(Some(fetched.path()), &others), PpOcrModels::in_dir(other.path()));
     }
 
     /// The real models, when `cargo xtask models --optional` has fetched them: a synthetic line
