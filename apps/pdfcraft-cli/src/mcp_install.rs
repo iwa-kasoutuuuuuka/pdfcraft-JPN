@@ -664,13 +664,15 @@ mod tests {
         let root = dir.ancestors().last().unwrap().to_path_buf();
         assert!(check_root(&root, None, false).is_err());
         assert!(check_root(&root, None, true).is_ok());
-        assert!(check_root(&dir, Some(&dir), false).is_err());
-        assert!(check_root(&dir, Some(&dir), true).is_ok());
-        assert!(check_root(&dir, Some(Path::new("/nonexistent-home")), false).is_ok());
+        // As in `run`: the root is canonical, but the home folder is as the environment spells it.
+        // The temp folder can be a Windows short path (`RUNNER~1`) or behind a symlink (macOS).
+        let canonical = PathBuf::from(canonical_dir(&dir.to_string_lossy(), "--root").unwrap());
+        assert!(check_root(&canonical, Some(&dir), false).is_err());
+        assert!(check_root(&canonical, Some(&dir), true).is_ok());
+        assert!(check_root(&canonical, Some(Path::new("/nonexistent-home")), false).is_ok());
         let file = dir.join("f.txt");
         std::fs::write(&file, "x").unwrap();
         assert!(canonical_dir(&file.to_string_lossy(), "--root").is_err());
-        assert!(canonical_dir(&dir.to_string_lossy(), "--root").is_ok());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
