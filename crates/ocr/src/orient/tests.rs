@@ -145,6 +145,8 @@ fn decide_needs_a_clear_winner() {
     assert_eq!(decide(&[250.0, 30.0, 400.0, 5.0]), 0, "under twice the unturned score");
     assert_eq!(decide(&[-50.0, 15.0, 10.0, 5.0]), 0, "too little to go on");
     assert_eq!(decide(&[10.0, 300.0, 290.0, 5.0]), 0, "two turns alike");
+    // An English data sheet upside down: its side (270°) read a little better than upright.
+    assert_eq!(decide(&[112.0, 42.0, 663.0, 703.0]), 0, "two turns within 20%");
     assert_eq!(decide(&[f64::NEG_INFINITY, 300.0, 0.0, 5.0]), 1, "the unturned reading failed");
     assert_eq!(decide(&[f64::NAN, f64::NAN, f64::INFINITY, f64::NEG_INFINITY]), 0);
     assert_eq!(decide(&[0.0; 4]), 0);

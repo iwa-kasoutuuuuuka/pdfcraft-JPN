@@ -35,6 +35,12 @@ pub const TURN_MARGIN: f64 = 2.0;
 /// over any other turn (about twenty characters of plausible text).
 pub const MIN_GAIN: f64 = 20.0;
 
+/// How many times every other turn's score the chosen turn must reach. An English page reads
+/// almost as well on its side as upright, and an upside-down data sheet had its two quarter
+/// turns 6% apart (and was turned onto its side); every correct turn measured led by 20% and
+/// more.
+pub const RUNNER_UP_MARGIN: f64 = 1.2;
+
 /// The check's outcome: the quarter turns (clockwise) to read the page at, and the score of
 /// the reading at each turn (`-inf` where the engine failed).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -77,7 +83,8 @@ fn sample(image: &OcrImage, dpi: f32) -> Option<OcrImage> {
 
 /// The turn to read at, from the scores of the four readings: the best-scoring quarter turn
 /// when it reaches [`MIN_GAIN`], is at least [`TURN_MARGIN`] times the unturned score, and
-/// beats both the unturned score and every other turn by [`MIN_GAIN`]. Anything less is 0.
+/// beats both the unturned score and every other turn by [`MIN_GAIN`], and every other turn by
+/// [`RUNNER_UP_MARGIN`] times. Anything less is 0.
 pub fn decide(scores: &[f64; 4]) -> u32 {
     let base = if scores[0].is_finite() { scores[0] } else { 0.0 };
     let mut best: Option<(u32, f64)> = None;
@@ -98,7 +105,11 @@ pub fn decide(scores: &[f64; 4]) -> u32 {
     }
     match best {
         Some((turns, score))
-            if score >= MIN_GAIN && score >= TURN_MARGIN * base.max(0.0) && score - base >= MIN_GAIN && score - runner_up >= MIN_GAIN =>
+            if score >= MIN_GAIN
+                && score >= TURN_MARGIN * base.max(0.0)
+                && score - base >= MIN_GAIN
+                && score - runner_up >= MIN_GAIN
+                && score >= RUNNER_UP_MARGIN * runner_up.max(0.0) =>
         {
             turns
         }
