@@ -5,7 +5,8 @@
 //! models, CC-BY-SA-4.0, fetched by `cargo xtask models`; see ATTRIBUTION.toml) and — off the
 //! web — `tesseract::TesseractCli`, which drives an installed `tesseract` binary as an external
 //! process. `merge` combines two engines' readings (ROVER), `preprocess` cleans the raster up
-//! between rendering and recognition, and [`text_layer`] turns words placed in user space into
+//! between rendering and recognition, `orient` finds which way up a page reads by reading it,
+//! and [`text_layer`] turns words placed in user space into
 //! page content: invisible text (rendering mode 3) over each word, so the page becomes a
 //! searchable image (Acrobat's "Searchable Image (Exact)": the image is left untouched).
 //!
@@ -25,6 +26,7 @@ pub mod confidence;
 pub mod ja_fix;
 pub mod merge;
 mod ocrs;
+pub mod orient;
 pub mod ppocr;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ppocr_install;
