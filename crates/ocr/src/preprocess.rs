@@ -298,10 +298,13 @@ fn detect_orientation_with(image: &OcrImage, quarter_turn_margin: f64) -> Quarte
     let mut ink: Vec<bool> = gray.iter().map(|&g| (g as u32) < t).collect();
     let (w, h) = (image.width as usize, image.height as usize);
     drop_long_runs(&mut ink, w, h);
+    drop_filled_blocks(&mut ink, w, h);
     let total: u64 = ink.iter().filter(|i| **i).count() as u64;
     if total == 0 {
         return 0;
     }
+    // A text line is far thinner than a twentieth of the page; a small crop is not judged so.
+    let max_band = if w.max(h) < 400 { usize::MAX } else { w.max(h) / 20 };
     // The ink grid rotated by k quarter turns (clockwise), as row profiles.
     let mut scores = [0.0f64; 4];
     let mut asyms = [0.0f64; 4];
@@ -309,7 +312,7 @@ fn detect_orientation_with(image: &OcrImage, quarter_turn_margin: f64) -> Quarte
         let k = k as usize;
         let profile = rotated_row_profile(&ink, w, h, k as u32);
         scores[k] = profile.windows(2).map(|p| (p[1] as f64 - p[0] as f64).powi(2)).sum();
-        asyms[k] = band_bottom_heaviness(&profile);
+        asyms[k] = band_bottom_heaviness(&profile, max_band);
     }
     // 0 and 180 share one profile shape (reversed), as do 90 and 270: pick the axis first.
     let (vertical_pair, horizontal_pair) = ((scores[0], scores[2]), (scores[1], scores[3]));
@@ -382,6 +385,40 @@ fn drop_long_runs(ink: &mut [bool], w: usize, h: usize) {
     }
 }
 
+/// Clear the ink of photographs, dark figures and solid areas: a block of pixels that is mostly
+/// ink is no stroke of a character (strokes leave most of a block's pixels blank), and its blob
+/// would otherwise make a band of its own whose bottom-heaviness says nothing about the text's
+/// direction. The block is a 64th of the longest side; it is dropped when over 60% ink. Small
+/// images are left as they are, as in [`drop_long_runs`].
+fn drop_filled_blocks(ink: &mut [bool], w: usize, h: usize) {
+    if w.max(h) < 400 {
+        return;
+    }
+    let b = (w.max(h) / 64).max(4);
+    let mut by = 0;
+    while by < h {
+        let mut bx = 0;
+        while bx < w {
+            let (ex, ey) = ((bx + b).min(w), (by + b).min(h));
+            let mut on = 0usize;
+            for y in by..ey {
+                if let Some(row) = ink.get(y * w + bx..y * w + ex) {
+                    on += row.iter().filter(|i| **i).count();
+                }
+            }
+            if on * 10 > (ex - bx) * (ey - by) * 6 {
+                for y in by..ey {
+                    if let Some(row) = ink.get_mut(y * w + bx..y * w + ex) {
+                        row.fill(false);
+                    }
+                }
+            }
+            bx += b;
+        }
+        by += b;
+    }
+}
+
 /// The row profile of the ink grid after `k` quarter turns clockwise.
 fn rotated_row_profile(ink: &[bool], w: usize, h: usize, k: u32) -> Vec<u64> {
     // The rotated image is `w` pixels tall for odd k and `h` for even k; its row index is
@@ -410,12 +447,13 @@ fn rotated_row_profile(ink: &[bool], w: usize, h: usize, k: u32) -> Vec<u64> {
 
 /// Sum over text-line bands of (ink in the band's lower half − ink in its upper half):
 /// positive when the bands carry more ink near their bottoms, as real text does.
-fn band_bottom_heaviness(profile: &[u64]) -> f64 {
+fn band_bottom_heaviness(profile: &[u64], max_band: usize) -> f64 {
     let mut asym = 0.0;
     let mut start: Option<usize> = None;
     for (i, &p) in profile.iter().chain(std::iter::once(&0)).enumerate() {
         match (start, p > 0) {
             (None, true) => start = Some(i),
+            (Some(s), false) if i - s > max_band => start = None, // a photograph or figure, not a text line
             (Some(s), false) => {
                 let mid = (s + i) / 2;
                 let lower: u64 = profile.get(s..i).map_or(0, |b| b[mid.saturating_sub(s)..].iter().sum());
@@ -1218,6 +1256,37 @@ mod tests {
         // The page is still judged by its text: the same page on its side is turned back.
         let on_its_side = turned(&page, 1);
         assert_ne!(detect_orientation(&on_its_side), 0);
+    }
+
+    /// A photograph is dark, textured ink in a blob that fades toward the bottom (a lit subject
+    /// on a dark ground): its band is top-heavy, and on a page with only a few lines of text
+    /// that outvoted the text and turned an upright catalogue page upside down.
+    #[test]
+    fn a_dark_photograph_does_not_turn_an_upright_page() {
+        let (w, h) = (1000u32, 1400u32);
+        let mut page = white(w, h);
+        let mut rnd = lcg(5);
+        // The photograph: ~75% of its pixels are ink, in a wedge wider at the top.
+        for y in 20..600u32 {
+            let width = 880 - (y - 20) * 3 / 2;
+            for x in 60..60 + width {
+                if rnd() % 100 < 75 {
+                    fill(&mut page, x, y, 1, 1);
+                }
+            }
+        }
+        // A few lines of text below it.
+        let text = yokogaki_page();
+        for (i, (src, dst)) in text.rgba.as_chunks::<4>().0.iter().zip(page.rgba.as_chunks_mut::<4>().0.iter_mut()).enumerate() {
+            let y = i as u32 / w;
+            if y >= 700 && src[0] < 128 {
+                dst.copy_from_slice(src);
+            }
+        }
+        assert_eq!(detect_orientation(&page), 0, "the plain detector");
+        assert!(!suggest(&page, PreprocessOptions::default()).auto_rotate);
+        // The text still decides: the same page upside down is turned back.
+        assert_eq!(detect_orientation(&turned(&page, 2)), 2);
     }
 
     /// A vertical Japanese page is upright: its columns band sharply on the column axis, but
