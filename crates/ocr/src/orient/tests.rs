@@ -123,11 +123,20 @@ fn an_upright_page_is_left_alone() {
 fn doubt_leaves_the_page_unturned() {
     let scanned = turn_quarter(&page(600, 800), 2, &InverseTransform::identity()).0;
     assert_eq!(choose_turn(&Fake::new(JAPANESE, JAPANESE), &scanned, 150.0, &ja()).turns, 0, "all alike");
-    let a_little_better: &[&str] = &["Photoelectric sensors", "Supply voltage", "Switching output", "Ambient temperature"];
-    let nearly: &[&str] = &["Photoelectricsensors", "Supplyvoltage", "Switchingoutput", "Ambienttemperatu「e"];
+    let a_little_better: &[&str] = &["Supply voltage", "Switching output", "Ambient temperature"];
+    let nearly: &[&str] = &["Supplyvoltage", "Switching output", "Ambient temperatu「e"];
     assert_eq!(choose_turn(&Fake::new(a_little_better, nearly), &scanned, 150.0, &ja()).turns, 0, "a little better");
     assert_eq!(choose_turn(&Fake::new(&["センサ"], JUNK), &scanned, 150.0, &ja()).turns, 0, "too little text");
     assert_eq!(choose_turn(&Fake::new(&[], &[]), &scanned, 150.0, &ja()).turns, 0, "blank");
+}
+
+/// Windows OCR reads an English page on its side with the words run together: that reading must
+/// not outscore the page upright (an upside-down data sheet was turned onto its side).
+#[test]
+fn words_run_together_do_not_outscore_the_upright_reading() {
+    let upright = plausibility(&lines(&["Product data sheet", "Characteristics", "inductive sensor brass cable", "Range of product"]));
+    let sideways = plausibility(&lines(&["Productdatasheet", "Characteristics", "inductivesensorbrasscable", "Rangeofproduct"]));
+    assert!(upright > sideways + MIN_GAIN, "{upright} {sideways}");
 }
 
 #[test]

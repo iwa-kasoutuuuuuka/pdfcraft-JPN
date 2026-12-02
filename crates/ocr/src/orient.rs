@@ -186,12 +186,17 @@ fn is_jumble(class: Class) -> bool {
     matches!(class, Class::Digit | Class::Other)
 }
 
-/// Whether a run of ASCII letters reads as a word: three letters or more, a vowel and a
+/// The longest run of letters that counts as a word. Windows OCR reads Latin text on its side
+/// almost as well as upright but runs the words together ("Productdatasheet"): without this cap
+/// an English data sheet upside down was turned onto its side rather than upright.
+const MAX_WORD: usize = 15;
+
+/// Whether a run of ASCII letters reads as a word: three to [`MAX_WORD`] letters, a vowel and a
 /// consonant, and lower case, upper case or capitalised.
 fn is_latin_word(letters: &[char]) -> bool {
     let vowel = |c: &char| "aeiouyAEIOUY".contains(*c);
     let Some((first, rest)) = letters.split_first() else { return false };
-    letters.len() >= 3
+    (3..=MAX_WORD).contains(&letters.len())
         && letters.iter().any(vowel)
         && !letters.iter().all(vowel)
         && (letters.iter().all(char::is_ascii_lowercase)
