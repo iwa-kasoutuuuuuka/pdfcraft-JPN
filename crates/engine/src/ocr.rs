@@ -145,7 +145,10 @@ pub struct OcrSettings {
     /// How the engines' readings combine (see [`MergeStrategy`]).
     pub strategy: MergeStrategy,
     /// Preprocessing, all off by default (a scan is passed through as rendered):
-    /// straighten pages scanned at 90°/180°/270°.
+    /// straighten pages scanned at 90°/180°/270°. The primary engine reads a 150 dpi copy of
+    /// each page at the four quarter turns, and the page is turned only when one turn's text
+    /// clearly reads better than the page as scanned ([`pdfcraft_ocr::orient`]; four extra
+    /// readings of the copy per page). The web build judges by the ink instead.
     pub auto_rotate: bool,
     /// Preprocessing: straighten skewed text lines.
     pub deskew: bool,
@@ -1278,12 +1281,22 @@ impl OcrSteps {
             denoise: settings.denoise,
             binarize: settings.binarize,
         };
-        let steps = if settings.auto_preprocess { pdfcraft_ocr::preprocess::suggest(&image, chosen) } else { chosen };
+        let mut steps = if settings.auto_preprocess { pdfcraft_ocr::preprocess::suggest(&image, chosen) } else { chosen };
+        // Asked to turn pages upright, the page is read at each quarter turn when it is
+        // recognised ([`OcrShot::read`]): the ink profile cannot tell a page on its side from
+        // vertical writing, and turned upright pages upside down. The web build's workers are
+        // handed the image alone, so there the ink check still turns it.
+        let orient_by_text = settings.auto_rotate && !cfg!(target_arch = "wasm32");
+        if orient_by_text {
+            steps.auto_rotate = false;
+        }
         let pre = pdfcraft_ocr::preprocess::preprocess(image, scale * 72.0, &steps).map_err(|e| skip(&e.to_string()))?;
         Ok(OcrShot {
             page,
             image: Some(pre.image),
             inverse: pre.inverse_transform,
+            dpi: pre.dpi,
+            orient_by_text,
             offset,
             pixels_per_point: shot.width as f32 / info.width.max(1e-3),
             info,
@@ -1305,6 +1318,11 @@ pub struct OcrShot {
     image: Option<OcrImage>,
     /// Processed pixels → the rendered raster's (the exact inverse of preprocessing).
     inverse: pdfcraft_ocr::preprocess::InverseTransform,
+    /// The image's resolution in dots per inch.
+    dpi: f32,
+    /// Read the page at each quarter turn first and read it at the turn whose text is clearly
+    /// the most plausible ([`pdfcraft_ocr::orient`]): the user asked to turn pages upright.
+    orient_by_text: bool,
     /// Where the region crop starts in the rendered raster.
     offset: [f32; 2],
     /// The rendered raster's pixels per point of page view space.
@@ -1333,14 +1351,30 @@ impl OcrShot {
     /// Recognise the image with `recognizers` (per the job's strategy) and place the words.
     pub fn read(&self, recognizers: &Recognizers) -> OcrPage {
         let Some(image) = &self.image else { return self.place(Err("the page's image was handed to another reader".into())) };
-        let outcome = pdfcraft_ocr::recognize_with_strategy(
-            recognizers.primary.as_ref(),
-            recognizers.secondary.as_deref(),
-            self.strategy,
-            image,
-            &self.options,
-        );
-        self.place(outcome.map_err(|e| e.to_string()))
+        // The primary engine reads a shrunk copy at each quarter turn; the page is turned only
+        // when one turn's text clearly reads better than the page as it is.
+        let choice = self.orient_by_text.then(|| pdfcraft_ocr::orient::choose_turn(recognizers.primary.as_ref(), image, self.dpi, &self.options));
+        let turned = choice.filter(|c| c.turns != 0).map(|c| (c, pdfcraft_ocr::preprocess::turn_quarter(image, c.turns, &self.inverse)));
+        let (read, inverse) = match &turned {
+            Some((_, (turned_image, back))) => (turned_image, *back),
+            None => (image, self.inverse),
+        };
+        let outcome =
+            pdfcraft_ocr::recognize_with_strategy(recognizers.primary.as_ref(), recognizers.secondary.as_deref(), self.strategy, read, &self.options);
+        let mut page = self.place_through(outcome.map_err(|e| e.to_string()), inverse);
+        if let Some((c, _)) = turned
+            && page.skipped.is_none()
+        {
+            page.notes.push(format!(
+                "the page was read turned {}° clockwise: its text reads as words that way and as junk as scanned (scores {:.0}, {:.0}, {:.0}, {:.0} at 0°, 90°, 180°, 270°)",
+                c.turns * 90,
+                c.scores[0],
+                c.scores[1],
+                c.scores[2],
+                c.scores[3]
+            ));
+        }
+        page
     }
 
     /// Put the lines recognised in [`Self::image`] on the page (or skip the page with the
@@ -1348,6 +1382,12 @@ impl OcrShot {
     /// `StrategyOutcome { lines, ..Default::default() }`: every strategy reads that way when
     /// there is no second engine.
     pub fn place(&self, outcome: Result<StrategyOutcome, String>) -> OcrPage {
+        self.place_through(outcome, self.inverse)
+    }
+
+    /// [`Self::place`] for lines recognised in an image whose pixels `inverse` maps back to the
+    /// rendered raster's (the image as turned by [`Self::read`]).
+    fn place_through(&self, outcome: Result<StrategyOutcome, String>, inverse: pdfcraft_ocr::preprocess::InverseTransform) -> OcrPage {
         let page = self.page;
         let outcome = match outcome {
             Ok(o) => o,
@@ -1355,7 +1395,7 @@ impl OcrShot {
         };
         let mut outcome = outcome;
         let corrected = if self.fix_japanese { pdfcraft_ocr::ja_fix::fix_japanese(&mut outcome.lines).characters } else { 0 };
-        let (info, inverse, offset, scale) = (&self.info, self.inverse, self.offset, self.pixels_per_point);
+        let (info, offset, scale) = (&self.info, self.offset, self.pixels_per_point);
         let to_user = |x: f32, y: f32| {
             // processed pixels → original raster pixels (the exact inverse) → past the
             // region crop → page view space.
@@ -2285,6 +2325,75 @@ mod tests {
     fn fake_recognizers() -> (Recognizers, Arc<Fake>) {
         let fake = Arc::new(Fake::new());
         (Recognizers { primary: fake.clone(), secondary: None }, fake)
+    }
+
+    /// An engine that reads Japanese when the page's ink sits in the image's top-left quarter
+    /// (where a page of one line of text has it, upright) and junk otherwise, with the box of
+    /// the ink either way.
+    struct ByInk;
+
+    impl Recognizer for ByInk {
+        fn id(&self) -> &'static str {
+            "by-ink"
+        }
+        fn available(&self) -> bool {
+            true
+        }
+        fn languages(&self) -> Vec<(String, String)> {
+            vec![("ja".into(), "Japanese".into())]
+        }
+        fn recognize(&self, image: &pdfcraft_ocr::OcrImage, _options: &pdfcraft_ocr::RecognizeOptions) -> Result<Vec<pdfcraft_ocr::Line>, OcrError> {
+            let (mut lo, mut hi, mut sum, mut n) = ([u32::MAX; 2], [0u32; 2], [0u64; 2], 0u64);
+            for y in 0..image.height() {
+                for x in 0..image.width() {
+                    if image.gray(i64::from(x), i64::from(y)).is_some_and(|g| g < 128) {
+                        lo = [lo[0].min(x), lo[1].min(y)];
+                        hi = [hi[0].max(x + 1), hi[1].max(y + 1)];
+                        sum = [sum[0] + u64::from(x), sum[1] + u64::from(y)];
+                        n += 1;
+                    }
+                }
+            }
+            if n == 0 {
+                return Ok(Vec::new());
+            }
+            let upright = sum[0] / n < u64::from(image.width() / 2) && sum[1] / n < u64::from(image.height() / 2);
+            let text = if upright {
+                "取りつけ、設置がよりシンプルになります。電源を入れる前に配線を確認してください。"
+            } else {
+                "ヨヨ 乙 ^9 Vd工 ヤ C9 ヨ - 亠 08 ロコ M"
+            };
+            let rect = [lo[0] as f32, lo[1] as f32, hi[0] as f32, hi[1] as f32];
+            Ok(vec![pdfcraft_ocr::Line { words: vec![pdfcraft_ocr::Word::new(text, rect, "by-ink")] }])
+        }
+    }
+
+    /// auto_rotate reads the page at each quarter turn: a scan turned upside down, whose text
+    /// reads only upright, is read turned, and its words land where the upright scan's do (the
+    /// box maps back through the turn). The upright scan is read as it is.
+    #[test]
+    fn auto_rotate_turns_a_page_by_its_text_and_maps_the_words_back() {
+        let mut s = Session::new().with_clock(|| 1_700_000_000);
+        let text = s.create_from_text("t", "Short line").unwrap();
+        let id = s.open("text.pdf", None, text, None).unwrap();
+        let png = crate::export::Exporter::new(s.get(id).unwrap()).png(0, 100.0).unwrap();
+        let scan = s.create_from_images(&[("scan.png".into(), png)]).unwrap();
+        let upright = s.open("upright.pdf", None, scan.clone(), None).unwrap();
+        let flipped = s.open("flipped.pdf", None, scan, None).unwrap();
+        s.apply(flipped, crate::Edit::RotatePages { pages: vec![0], degrees: 180 }).unwrap();
+        let engines = Recognizers { primary: Arc::new(ByInk), secondary: None };
+        let settings = OcrSettings { auto_rotate: true, auto_preprocess: false, language: "ja".into(), ..Default::default() };
+        let read = |s: &Session, id| s.ocr_job(id, &[], settings.clone()).unwrap().run(&engines, |_, _| true).remove(0);
+        let (as_is, turned) = (read(&s, upright), read(&s, flipped));
+        assert!(as_is.words.len() == 1 && turned.words.len() == 1, "{as_is:?} {turned:?}");
+        assert!(as_is.words[0].text.starts_with("取りつけ") && as_is.notes.is_empty(), "the upright scan is read as it is: {as_is:?}");
+        assert!(turned.words[0].text.starts_with("取りつけ"), "the upside-down scan is read upright: {turned:?}");
+        assert!(turned.notes.iter().any(|n| n.contains("turned 180°")), "{:?}", turned.notes);
+        // The same ink, in the same page space: the upright scan's word and the turned one's
+        // start at the same corner and run the same way, to within a pixel at 100 dpi.
+        let (a, b) = (&as_is.words[0], &turned.words[0]);
+        let near = |p: [f64; 2], q: [f64; 2]| (p[0] - q[0]).abs() < 1.5 && (p[1] - q[1]).abs() < 1.5;
+        assert!(near(a.origin, b.origin) && near(a.across, b.across) && near(a.up, b.up), "{a:?} vs {b:?}");
     }
 
     /// An engine that reads the same words from anything, one line each.
