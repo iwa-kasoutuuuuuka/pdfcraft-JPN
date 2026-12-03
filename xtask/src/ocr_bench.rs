@@ -5,7 +5,8 @@
 //! available engine on them. `CRAFT_FONTS_DIR` points at the craft-fonts checkout (default
 //! `./craft-fonts`). With no checkout or no engine it prints why and still succeeds, so a machine
 //! without Windows OCR or the fonts is not a failure. Arguments after the command name go to the
-//! example (`--engines windows,tesseract`, `--out FILE`, `--images DIR`, `--quick`).
+//! example (`--engines windows,tesseract`, `--out FILE`, `--images DIR`, `--quick`, `--real DIR` for real scans
+//! with their ground truth, which needs no fonts).
 
 use std::process::Command;
 

@@ -58,6 +58,10 @@ pure-onnx-ocr (Apache-2.0, tract)、oar-ocr (Apache-2.0, ort rc.15)、rusto-rs (
 - レイアウト: horizontal-gothic, horizontal-mincho, vertical, ruby, table
 - 条件: clean-300, clean-200, noise-300, blur-300, skew2-300, hard-200 (−2°、ぼかし、ノイズ、200 dpi)
 - 指標: `cer` (順序あり)、`cer_unordered`、`line_recall` (編集 20% 以内の行)、pages/s
+- 実スキャン: `cargo xtask ocr-bench --real DIR` は合成ページを描かず、`DIR` の `NAME.png` を、
+  横にある `NAME.txt`（1 行に正解の 1 行、空行は無視）と比べる。フォントのチェックアウトは要らない。
+  まとめの行には中央値も出す（実ページは少数なので、難しい数ページで平均が動くため）。
+  JSON には読んだ文字列が入るので、利用者の文書で測ったときは手元に置き、`docs/` には集計値だけを書く。
 
 ### Windows OCR のベースライン (言語 ja、30 ページ)
 
