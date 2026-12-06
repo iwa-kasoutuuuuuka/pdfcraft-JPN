@@ -9,7 +9,9 @@
 //!   its holder ends, however it ends, so it is never stale.
 //! - Everything is written to a staging folder beside the target. Each file's size and SHA-256
 //!   are checked there, whatever the fetcher says it checked.
-//! - One folder rename then installs all three. Until it, nothing looks like installed models.
+//! - One folder rename then installs them all. Until it, nothing looks like installed models.
+//! - Files of the folder already there that are intact are reused, not fetched again: a set
+//!   fetched before the mobile detector was added gets only that.
 //!   A failure or a cancel removes the staging folder; what a killed process left in it is
 //!   removed by the next install, and is never read.
 
@@ -18,8 +20,8 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use crate::ppocr::{
-    PPOCR_DETECTION_MODEL, PPOCR_DETECTION_MODEL_SHA256, PPOCR_DICTIONARY, PPOCR_DICTIONARY_SHA256, PPOCR_RECOGNITION_MODEL,
-    PPOCR_RECOGNITION_MODEL_SHA256,
+    PPOCR_DETECTION_MODEL, PPOCR_DETECTION_MODEL_SHA256, PPOCR_DICTIONARY, PPOCR_DICTIONARY_SHA256, PPOCR_FAST_DETECTION_MODEL,
+    PPOCR_FAST_DETECTION_MODEL_SHA256, PPOCR_RECOGNITION_MODEL, PPOCR_RECOGNITION_MODEL_SHA256,
 };
 
 /// The licence of every file, as an SPDX identifier, and where its text is.
@@ -43,8 +45,9 @@ pub struct ModelFile {
     pub sha256: String,
 }
 
-/// The three PP-OCRv5 files: the same URLs and hashes as ATTRIBUTION.toml (a test compares
-/// them), each URL naming a commit, so what it serves cannot change.
+/// The PP-OCRv5 files: the same URLs and hashes as ATTRIBUTION.toml (a test compares them), each
+/// URL naming a commit, so what it serves cannot change. The mobile detector is what the CPU
+/// searches pages with; the server one is what a GPU runs.
 pub fn files() -> Vec<ModelFile> {
     let file = |name: &str, url: &str, size: u64, sha256: &str| ModelFile { name: name.into(), url: url.into(), size, sha256: sha256.into() };
     vec![
@@ -65,6 +68,12 @@ pub fn files() -> Vec<ModelFile> {
             "https://huggingface.co/PaddlePaddle/PP-OCRv5_server_rec_onnx/resolve/b70df217f4fd99d14f970bad092cebe7d74cc4d1/inference.yml",
             148_345,
             PPOCR_DICTIONARY_SHA256,
+        ),
+        file(
+            PPOCR_FAST_DETECTION_MODEL,
+            "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx",
+            4_826_518,
+            PPOCR_FAST_DETECTION_MODEL_SHA256,
         ),
     ]
 }
@@ -131,7 +140,7 @@ pub fn user_dir() -> Option<PathBuf> {
     }
 }
 
-/// The folder in `root` the three files are installed in.
+/// The folder in `root` the files are installed in.
 pub fn installed_dir(root: &Path) -> PathBuf {
     root.join(SET)
 }
@@ -211,8 +220,23 @@ fn credits(files: &[ModelFile]) -> String {
     s
 }
 
+/// Put the installed `file` at `existing` into the staging folder at `dest`, when it is intact:
+/// a link where the system allows one, else a copy. False (and nothing at `dest`) otherwise.
+fn reuse(existing: &Path, file: &ModelFile, dest: &Path) -> bool {
+    if !matches(existing, file).unwrap_or(false) {
+        return false;
+    }
+    // A link is the same file; a copy is checked again (the disk may have filled).
+    if std::fs::hard_link(existing, dest).is_ok() || std::fs::copy(existing, dest).is_ok() && matches(dest, file).unwrap_or(false) {
+        return true;
+    }
+    let _ = remove(dest);
+    false
+}
+
 /// Install `files` in `root` with `fetch`, all of them or none, and return their folder. Files
-/// already installed and intact are left alone, and nothing is fetched. `progress` takes the
+/// already installed and intact are left alone, and nothing is fetched; when some are missing or
+/// damaged, only those are fetched. `progress` takes the
 /// bytes done of the total, and answers whether to go on.
 pub fn install(root: &Path, files: &[ModelFile], fetch: &dyn Fetch, progress: &mut dyn FnMut(u64, u64) -> bool) -> Result<PathBuf, InstallError> {
     std::fs::create_dir_all(root).map_err(io(root))?;
@@ -247,6 +271,10 @@ pub fn install(root: &Path, files: &[ModelFile], fetch: &dyn Fetch, progress: &m
         let mut go = progress(before, total);
         if !go {
             return Err(InstallError::Cancelled);
+        }
+        if reuse(&target.join(&file.name), file, &dest) {
+            before = before.saturating_add(file.size);
+            continue;
         }
         let fetched = fetch.fetch(file, &dest, &mut |done| {
             // A fetcher that asks again after it was told to stop is told again.

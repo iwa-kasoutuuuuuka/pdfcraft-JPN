@@ -16,9 +16,9 @@ fn models_shows_what_would_be_fetched_and_fetches_nothing() {
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["licence"], "Apache-2.0");
-    assert_eq!(v["total_bytes"], 172_768_163u64);
+    assert_eq!(v["total_bytes"], 177_594_681u64);
     let files = v["files"].as_array().unwrap();
-    assert_eq!(files.len(), 3);
+    assert_eq!(files.len(), 4);
     assert!(files.iter().all(|f| f["url"].as_str().unwrap().starts_with("https://huggingface.co/PaddlePaddle/")), "{v}");
     assert!(v["download_dir"].as_str().unwrap().starts_with(&*dir.to_string_lossy()), "{v}");
     assert!(!dir.exists(), "asking creates nothing");

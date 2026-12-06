@@ -20,8 +20,13 @@
 //!   pages that were read without an error. Every page is read once before the timed pass, so
 //!   per-shape set-up (cuDNN's tuning, plans) is not counted: the figure is the steady state.
 //!
+//! With `--real DIR` the pages are not drawn: every `NAME.png` in `DIR` that has a `NAME.txt`
+//! beside it is a page (a real scan), scored against that text, one ground-truth line per line
+//! of the file (blank lines ignored). No font checkout is needed then. The summary line also
+//! gives the medians, since a few hard pages pull the means of a small real set.
+//!
 //! Usage: `ocr_bench [--engines windows,tesseract,ppocrv5] [--lang ja] [--out FILE] [--images DIR]
-//! [--fonts DIR] [--models DIR] [--det-side PX] [--quick]`. `ppocrv5` is the library's PP-OCRv5
+//! [--fonts DIR] [--models DIR] [--det-side PX] [--quick] [--real DIR]`. `ppocrv5` is the library's PP-OCRv5
 //! server engine (`pdfcraft_ocr::ppocr`, rten on the CPU), reading the models `cargo xtask models --optional` fetched;
 //! `ppocrv5-cuda` is the same pipeline on ONNX Runtime's CUDA provider, built only with
 //! `--features ort-cuda` and run with `ORT_DYLIB_PATH` set (local GPU benchmarking only). Without a font checkout or an engine it prints why and exits 0.
@@ -582,6 +587,7 @@ pub struct Args {
     pub models: Option<PathBuf>,
     pub det_side: usize,
     pub quick: bool,
+    pub real: Option<PathBuf>,
 }
 
 /// An engine another crate adds by name: `None` when the name is not one of its own.
@@ -597,6 +603,7 @@ fn parse_args() -> Res<Args> {
         models: None,
         det_side: 1600,
         quick: false,
+        real: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
@@ -610,6 +617,7 @@ fn parse_args() -> Res<Args> {
             "--models" => a.models = Some(PathBuf::from(value("--models")?)),
             "--det-side" => a.det_side = value("--det-side")?.parse::<usize>()?,
             "--quick" => a.quick = true,
+            "--real" => a.real = Some(PathBuf::from(value("--real")?)),
             other => return Err(format!("unknown argument {other}").into()),
         }
     }
@@ -642,7 +650,7 @@ fn find_engine(name: &str, args: &Args, extra: Extra<'_>) -> Option<Box<dyn Reco
 fn load_ppocr(args: &Args, runtime: ppocr::Runtime, what: &str) -> Option<Box<dyn Recognizer>> {
     match ppocr::find(args.models.as_ref(), args.det_side, runtime) {
         Ok((e, seconds)) => {
-            println!("ocr-bench: PP-OCRv5 server det/rec loaded with {what} in {seconds:.1} s (detection side {})", e.det_side());
+            println!("ocr-bench: PP-OCRv5 loaded with {what} in {seconds:.1} s (detector {}, side {})", e.cpu_detector(), e.det_side());
             Some(Box::new(e))
         }
         Err(e) => {
@@ -672,10 +680,78 @@ fn rgba(grey: &[u8], w: usize, h: usize) -> Res<OcrImage> {
 }
 
 struct Case {
-    layout: &'static str,
+    layout: String,
     cond: Condition,
     truth: Vec<String>,
     image: OcrImage,
+}
+
+/// A real scan: nothing is drawn or degraded here, and its resolution is not known (0).
+const SCAN: Condition = Condition { name: "scan", dpi: 0.0, skew_deg: 0.0, blur: 0, noise: 0.0 };
+
+/// The largest scan read, in pixels (an A3 page at 600 dpi is about 70 million).
+const MAX_SCAN_PIXELS: u64 = 80_000_000;
+
+/// Reads a PNG of any colour type and depth as RGBA.
+fn load_png(path: &Path) -> Res<OcrImage> {
+    let mut decoder = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(path)?));
+    decoder.set_transformations(png::Transformations::normalize_to_color8());
+    let mut reader = decoder.read_info()?;
+    let (w, h) = (reader.info().width, reader.info().height);
+    if u64::from(w) * u64::from(h) > MAX_SCAN_PIXELS {
+        return Err(format!("{}: {w}×{h} is larger than {MAX_SCAN_PIXELS} pixels", path.display()).into());
+    }
+    let mut buf = vec![0u8; reader.output_buffer_size().ok_or("PNG too large")?];
+    let frame = reader.next_frame(&mut buf)?;
+    let data = buf.get(..frame.buffer_size()).ok_or("PNG frame larger than its buffer")?;
+    let mut px = Vec::with_capacity(w as usize * h as usize * 4);
+    match frame.color_type {
+        png::ColorType::Grayscale => data.iter().for_each(|g| px.extend_from_slice(&[*g, *g, *g, 255])),
+        png::ColorType::GrayscaleAlpha => data.as_chunks::<2>().0.iter().for_each(|[g, a]| px.extend_from_slice(&[*g, *g, *g, *a])),
+        png::ColorType::Rgb => data.as_chunks::<3>().0.iter().for_each(|[r, g, b]| px.extend_from_slice(&[*r, *g, *b, 255])),
+        png::ColorType::Rgba => px.extend_from_slice(data),
+        png::ColorType::Indexed => return Err(format!("{}: palette left unexpanded", path.display()).into()),
+    }
+    Ok(OcrImage::new(w, h, px)?)
+}
+
+/// The pages of `--real DIR`: each `NAME.png` with a `NAME.txt`, in name order.
+fn real_cases(dir: &Path) -> Res<Vec<Case>> {
+    let mut pngs: Vec<PathBuf> = std::fs::read_dir(dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("png")))
+        .collect();
+    pngs.sort();
+    let mut cases = Vec::new();
+    for png in pngs {
+        let txt = png.with_extension("txt");
+        let Ok(text) = std::fs::read_to_string(&txt) else {
+            println!("ocr-bench: {} has no {}; skipped", png.display(), txt.display());
+            continue;
+        };
+        let truth: Vec<String> = text.trim_start_matches('\u{feff}').lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect();
+        if truth.is_empty() {
+            println!("ocr-bench: {} is empty; skipped", txt.display());
+            continue;
+        }
+        let layout = png.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        cases.push(Case { layout, cond: SCAN, truth, image: load_png(&png)? });
+    }
+    if cases.is_empty() {
+        return Err(format!("{}: no NAME.png with a NAME.txt beside it", dir.display()).into());
+    }
+    Ok(cases)
+}
+
+fn median(mut v: Vec<f64>) -> f64 {
+    v.retain(|x| x.is_finite());
+    v.sort_by(f64::total_cmp);
+    match v.len() {
+        0 => 0.0,
+        n if n % 2 == 1 => v.get(n / 2).copied().unwrap_or(0.0),
+        n => (v.get(n / 2 - 1).copied().unwrap_or(0.0) + v.get(n / 2).copied().unwrap_or(0.0)) / 2.0,
+    }
 }
 
 fn build_cases(args: &Args) -> Res<Vec<Case>> {
@@ -702,7 +778,7 @@ fn build_cases(args: &Args) -> Res<Vec<Case>> {
             if let Some(dir) = &args.images {
                 save_png(&dir.join(format!("{layout}-{}.png", cond.name)), w, h, &grey)?;
             }
-            cases.push(Case { layout, cond: *cond, truth, image: rgba(&grey, w, h)? });
+            cases.push(Case { layout: layout.to_string(), cond: *cond, truth, image: rgba(&grey, w, h)? });
         }
     }
     Ok(cases)
@@ -716,7 +792,7 @@ fn main() -> Res<()> {
 /// The benchmark, with the engines `extra` adds.
 pub fn run_with(extra: Extra<'_>) -> Res<()> {
     let args = parse_args()?;
-    if !args.fonts.join("fonts/manifest.txt").exists() {
+    if args.real.is_none() && !args.fonts.join("fonts/manifest.txt").exists() {
         println!("ocr-bench: skipped — no craft-fonts checkout at {} (set CRAFT_FONTS_DIR)", args.fonts.display());
         return Ok(());
     }
@@ -731,7 +807,10 @@ pub fn run_with(extra: Extra<'_>) -> Res<()> {
         println!("ocr-bench: skipped — no engine available (Windows OCR needs a Japanese language pack)");
         return Ok(());
     }
-    let cases = build_cases(&args)?;
+    let cases = match &args.real {
+        Some(dir) => real_cases(dir)?,
+        None => build_cases(&args)?,
+    };
     let options = RecognizeOptions { language: args.lang.clone() };
     let mut report = Vec::new();
     println!("{:<10} {:<18} {:<10} {:>7} {:>9} {:>12} {:>8}", "engine", "layout", "condition", "cer", "cer_unord", "line_recall", "s/page");
@@ -776,6 +855,7 @@ pub fn run_with(extra: Extra<'_>) -> Res<()> {
         let errors = rows.len() - ok.len();
         let total_s: f64 = ok.iter().filter_map(|r| r.get("seconds").and_then(serde_json::Value::as_f64)).sum();
         let pages_per_s = if ok.is_empty() { 0.0 } else { ok.len() as f64 / total_s.max(1e-9) };
+        let med = |key: &str| median(rows.iter().filter_map(|r| r.get(key).and_then(serde_json::Value::as_f64)).collect());
         println!(
             "{name}: mean cer {:.1}%  mean cer_unordered {:.1}%  mean line_recall {:.1}%  {:.2} pages/s over {} pages, {errors} errors",
             mean("cer") * 100.0,
@@ -784,9 +864,16 @@ pub fn run_with(extra: Extra<'_>) -> Res<()> {
             pages_per_s,
             ok.len()
         );
+        println!(
+            "{name}: median cer_unordered {:.1}%  median line_recall {:.1}%  median read_ratio {:.2}",
+            med("cer_unordered") * 100.0,
+            med("line_recall") * 100.0,
+            med("read_ratio")
+        );
         report.push(serde_json::json!({
             "engine": name, "language": args.lang, "pages": rows.len(),
             "mean_cer": mean("cer"), "mean_cer_unordered": mean("cer_unordered"), "mean_line_recall": mean("line_recall"),
+            "median_cer_unordered": med("cer_unordered"), "median_line_recall": med("line_recall"), "median_read_ratio": med("read_ratio"),
             "pages_per_s": pages_per_s, "errors": errors, "cases": rows,
         }));
     }

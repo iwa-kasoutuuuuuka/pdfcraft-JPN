@@ -75,26 +75,26 @@ fn nothing_is_fetched_before_the_button_and_cancel_saves_nothing() {
     for f in ppocr_install::files() {
         h.get_by_label_contains(&f.url);
     }
-    h.get_by_label_contains("172.8 MB. Licence: Apache-2.0");
+    h.get_by_label_contains("177.6 MB. Licence: Apache-2.0");
     h.get_by_label_contains("Nothing is downloaded until you press the button");
     assert!(h.query_by_label_contains("Use the GPU").is_none(), "no GPU setting for an engine that is not there");
     h.run_steps(20);
     assert_eq!(made.load(Ordering::SeqCst), 0, "a fetcher was made without the button");
     assert!(!root.exists(), "a folder was made without the button");
 
-    h.get_by_label("Download PP-OCRv5 (172.8 MB)").click();
+    h.get_by_label("Download PP-OCRv5 (177.6 MB)").click();
     h.run_steps(2);
     assert!(h.state().ocr_models.running());
     wait(&mut h, |app| app.ocr_models.run.as_ref().is_some_and(|r| r.state.lock().unwrap().done > 0));
-    h.get_by_label_contains("Downloading: 44.1 of 172.8 MB");
-    assert!(h.query_by_label("Download PP-OCRv5 (172.8 MB)").is_none(), "a second download can't be started");
+    h.get_by_label_contains("Downloading: 44.1 of 177.6 MB");
+    assert!(h.query_by_label("Download PP-OCRv5 (177.6 MB)").is_none(), "a second download can't be started");
     h.get_by_label("Cancel download").click();
     wait(&mut h, |app| !app.ocr_models.running());
     let toast = h.state().toast.clone().map(|t| t.0).unwrap_or_default();
     assert!(toast.contains("cancelled"), "{toast}");
     assert!(empty_but_for_the_lock(&root));
     assert_eq!(made.load(Ordering::SeqCst), 1);
-    h.get_by_label("Download PP-OCRv5 (172.8 MB)");
+    h.get_by_label("Download PP-OCRv5 (177.6 MB)");
 }
 
 /// A failure says why where the button is, and the button is there to try again.
@@ -103,7 +103,7 @@ fn a_failed_download_says_why_and_can_be_tried_again() {
     let dir = tempfile::tempdir().unwrap();
     let (mut h, made) = harness(dir.path(), true);
     for n in 1..=2 {
-        h.get_by_label("Download PP-OCRv5 (172.8 MB)").click();
+        h.get_by_label("Download PP-OCRv5 (177.6 MB)").click();
         h.run_steps(2);
         wait(&mut h, |app| !app.ocr_models.running());
         assert_eq!(made.load(Ordering::SeqCst), n);

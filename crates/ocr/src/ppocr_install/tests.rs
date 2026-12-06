@@ -10,8 +10,8 @@ fn sha(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-const NAMES: [&str; 3] = [PPOCR_DETECTION_MODEL, PPOCR_RECOGNITION_MODEL, PPOCR_DICTIONARY];
-const CONTENTS: [&[u8]; 3] = [b"the detector", b"the recogniser, longer", b"dict"];
+const NAMES: [&str; 4] = [PPOCR_DETECTION_MODEL, PPOCR_RECOGNITION_MODEL, PPOCR_DICTIONARY, PPOCR_FAST_DETECTION_MODEL];
+const CONTENTS: [&[u8]; 4] = [b"the detector", b"the recogniser, longer", b"dict", b"the fast detector"];
 const NOTHING: [&str; 0] = [];
 
 fn small_files() -> Vec<ModelFile> {
@@ -88,11 +88,11 @@ fn the_files_are_the_attributed_ones_pinned_to_a_commit() {
         let commit = rest.split("/resolve/").nth(1).and_then(|r| r.split('/').next()).unwrap();
         assert!(commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_hexdigit()), "{commit} is not a commit");
     }
-    assert_eq!(total_size(&files()), 172_768_163);
+    assert_eq!(total_size(&files()), 177_594_681);
 }
 
 #[test]
-fn all_three_are_installed_and_not_fetched_again() {
+fn all_of_them_are_installed_and_not_fetched_again() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("not yet").join("there");
     let fake = Fake::default();
@@ -107,7 +107,27 @@ fn all_three_are_installed_and_not_fetched_again() {
     assert!(seen.windows(2).all(|w| w[0].0 <= w[1].0) && seen.iter().all(|s| s.1 == total), "{seen:?}");
     assert_eq!(seen.last(), Some(&(total, total)));
     install(&root, &small_files(), &fake, &mut |_, _| true).unwrap();
-    assert_eq!(fake.asked.load(SeqCst), 3, "intact files are not fetched again");
+    assert_eq!(fake.asked.load(SeqCst), 4, "intact files are not fetched again");
+}
+
+/// A set installed before the mobile detector was added gets only that file: the others are
+/// intact, so they are reused and not fetched again. A damaged one is fetched again.
+#[test]
+fn a_set_missing_a_file_gets_only_what_it_lacks() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = small_files()[..3].to_vec();
+    install(dir.path(), &old, &Fake::default(), &mut |_, _| true).unwrap();
+    let models = crate::ppocr::PpOcrModels::in_dir(&installed_dir(dir.path())).unwrap();
+    assert_eq!(models.fast_detection, None, "the old set has no mobile detector and still loads");
+    let fake = Fake::default();
+    install(dir.path(), &small_files(), &fake, &mut |_, _| true).unwrap();
+    assert_eq!(fake.asked.load(SeqCst), 1, "only the missing file is fetched");
+    assert_installed(dir.path());
+    std::fs::write(installed_dir(dir.path()).join(PPOCR_RECOGNITION_MODEL), b"damaged").unwrap();
+    let fake = Fake::default();
+    install(dir.path(), &small_files(), &fake, &mut |_, _| true).unwrap();
+    assert_eq!(fake.asked.load(SeqCst), 1, "only the damaged file is fetched");
+    assert_installed(dir.path());
 }
 
 /// A fetcher that says it worked is not believed: a file of the wrong bytes (of the right
@@ -128,7 +148,7 @@ fn a_file_with_the_wrong_hash_or_size_installs_nothing() {
 /// works.
 #[test]
 fn a_failure_part_way_leaves_nothing_and_can_be_tried_again() {
-    for i in 0..3 {
+    for i in 0..NAMES.len() {
         let dir = tempfile::tempdir().unwrap();
         let fake = Fake { fails: Some((i, 2)), ..Default::default() };
         let e = install(dir.path(), &small_files(), &fake, &mut |_, _| true).unwrap_err();
@@ -159,7 +179,7 @@ fn cancelling_at_any_moment_leaves_nothing() {
             }
         }
     }
-    assert_eq!(cancelled, 7, "before and after each of the three files, and before they are put in place");
+    assert_eq!(cancelled, 2 * NAMES.len() + 1, "before and after each file, and before they are put in place");
 }
 
 /// What a process killed while downloading leaves is not taken for models, and the next install
@@ -191,7 +211,8 @@ fn a_damaged_set_is_replaced_only_by_a_good_one() {
     install(dir.path(), &small_files(), &Fake::default(), &mut |_, _| true).unwrap();
     let detector = installed_dir(dir.path()).join(PPOCR_DETECTION_MODEL);
     std::fs::write(&detector, b"damaged").unwrap();
-    let fake = Fake { fails: Some((2, 1)), ..Default::default() };
+    // The damaged file is the one fetched again, and the fetch fails.
+    let fake = Fake { fails: Some((0, 1)), ..Default::default() };
     assert!(install(dir.path(), &small_files(), &fake, &mut |_, _| true).is_err());
     assert_eq!(std::fs::read(&detector).unwrap(), b"damaged");
     assert_eq!(left(dir.path()), [SET]);
@@ -236,7 +257,7 @@ fn a_second_install_at_the_same_time_is_refused() {
         assert!(staged, "the refused install removed the other one's files");
         running.join().unwrap().unwrap();
     });
-    assert_eq!((first.inner.asked.load(SeqCst), second.asked.load(SeqCst)), (3, 0));
+    assert_eq!((first.inner.asked.load(SeqCst), second.asked.load(SeqCst)), (4, 0));
     assert_installed(dir.path());
     install(dir.path(), &small_files(), &second, &mut |_, _| true).unwrap();
     assert_eq!(second.asked.load(SeqCst), 0);

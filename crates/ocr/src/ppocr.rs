@@ -19,6 +19,11 @@
 //! - **Words.** The time step each character is emitted at places it along its line, so every
 //!   CJK character is a word with its own box (a text layer then selects one character at a
 //!   time, also in vertical columns) and Latin runs between spaces are words.
+//! - **Two detectors.** On the CPU the page is searched with PP-OCRv5's mobile detector when its
+//!   file is installed beside the others ([`PPOCR_FAST_DETECTION_MODEL`]): on real catalogue
+//!   pages it found the same lines about twice as fast (docs/ocr-ppocr.ja.md §5.6). A GPU runs
+//!   the server detector, and the CPU keeps that one too while the GPU is used, for the GPU's
+//!   self-check and as its fallback. Without the file the CPU uses the server detector.
 //!
 //! Nothing the files say is trusted: each file must have the SHA-256 ATTRIBUTION.toml records
 //! before it is parsed (rten's parser can spin on bytes that are not a model), output shapes
@@ -42,6 +47,9 @@ pub const PPOCR_DICTIONARY: &str = "PP-OCRv5_server_rec.yml";
 pub const PPOCR_DETECTION_MODEL_SHA256: &str = "10803475a591f7dc623e24670fb5752ec94d39a1f8cf069aac1b6f0ce19cfc85";
 pub const PPOCR_RECOGNITION_MODEL_SHA256: &str = "d9dc333c9c7b042c6dffb8e33d72b6f65c9c1d463d0a3c2f78174fea55e94752";
 pub const PPOCR_DICTIONARY_SHA256: &str = "2c719dba044c4e2228aef8ff92f5f575394d75d24c16de096a33b7cfd902f66d";
+/// The mobile detector the CPU searches pages with when it is installed, and its SHA-256.
+pub const PPOCR_FAST_DETECTION_MODEL: &str = "PP-OCRv5_mobile_det.onnx";
+pub const PPOCR_FAST_DETECTION_MODEL_SHA256: &str = "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d";
 
 /// The languages PP-OCRv5 reads, as `(code, English name)` from [`crate::LANGUAGES`]. `ja-vert`
 /// reads every page as vertical; `ja` decides per page.
@@ -295,15 +303,19 @@ pub struct PpOcrModels {
     pub detection: PathBuf,
     pub recognition: PathBuf,
     pub dictionary: PathBuf,
+    /// The mobile detector, when it is beside them. Sets fetched before it was added lack it.
+    pub fast_detection: Option<PathBuf>,
 }
 
 impl PpOcrModels {
-    /// The files in `dir`, when all three are there.
+    /// The files in `dir`, when all three are there, with the mobile detector if it is too.
     pub fn in_dir(dir: &Path) -> Option<PpOcrModels> {
+        let fast = dir.join(PPOCR_FAST_DETECTION_MODEL);
         let m = PpOcrModels {
             detection: dir.join(PPOCR_DETECTION_MODEL),
             recognition: dir.join(PPOCR_RECOGNITION_MODEL),
             dictionary: dir.join(PPOCR_DICTIONARY),
+            fast_detection: fast.is_file().then_some(fast),
         };
         (m.detection.is_file() && m.recognition.is_file() && m.dictionary.is_file()).then_some(m)
     }
@@ -368,6 +380,8 @@ pub struct PpOcr {
     dict: Vec<String>,
     det_side: usize,
     id: &'static str,
+    /// The file of the CPU's detector: [`PPOCR_DETECTION_MODEL`] or [`PPOCR_FAST_DETECTION_MODEL`].
+    cpu_detector: &'static str,
 }
 
 /// A text box in page pixels, `[x0, y0, x1, y1]` (end-exclusive), with its mean probability.
@@ -400,9 +414,10 @@ pub struct ReadChar {
 }
 
 impl PpOcr {
-    /// Load the files in `models`, each checked against its SHA-256 first.
+    /// Load the files in `models`, each checked against its SHA-256 first. With the mobile
+    /// detector there, the server one is not read.
     pub fn load(models: &PpOcrModels) -> Result<PpOcr, OcrError> {
-        Self::from_bytes(read_capped(&models.detection)?, read_capped(&models.recognition)?, read_capped(&models.dictionary)?)
+        Self::from_files(models, None)
     }
 
     /// Load the files found by [`PpOcrModels::find`].
@@ -413,7 +428,7 @@ impl PpOcr {
     /// Load the files from their contents. Bytes that are not the files ATTRIBUTION.toml names
     /// are an error, before anything parses them.
     pub fn from_bytes(detection: Vec<u8>, recognition: Vec<u8>, dictionary: Vec<u8>) -> Result<PpOcr, OcrError> {
-        Self::from_bytes_with(detection, recognition, dictionary, None)
+        Self::from_parts(Some(detection), None, recognition, dictionary, None)
     }
 
     /// [`PpOcr::load`], with the networks also made on a GPU by `factory`. The CPU networks
@@ -421,38 +436,87 @@ impl PpOcr {
     /// the self-check (the same fixed input through the CPU and the GPU must agree within
     /// [`SELF_CHECK_TOLERANCE`]), leave the reader on the CPU, saying why on every page.
     pub fn load_with_gpu(models: &PpOcrModels, factory: &dyn NetworkFactory) -> Result<PpOcr, OcrError> {
-        Self::from_bytes_with(read_capped(&models.detection)?, read_capped(&models.recognition)?, read_capped(&models.dictionary)?, Some(factory))
+        Self::from_files(models, Some(factory))
     }
 
-    fn from_bytes_with(
-        detection: Vec<u8>,
+    fn from_files(models: &PpOcrModels, factory: Option<&dyn NetworkFactory>) -> Result<PpOcr, OcrError> {
+        let fast = models.fast_detection.as_deref().map(read_capped).transpose()?;
+        // The server detector is needed for a GPU (it runs it, and the CPU checks it against
+        // its own copy), and on the CPU only when there is no mobile one.
+        let detection = if factory.is_some() || fast.is_none() { Some(read_capped(&models.detection)?) } else { None };
+        Self::from_parts(detection, fast, read_capped(&models.recognition)?, read_capped(&models.dictionary)?, factory)
+    }
+
+    /// The reader from the files' contents: `detection` the server detector, `fast` the mobile
+    /// one. At least one of them.
+    fn from_parts(
+        detection: Option<Vec<u8>>,
+        fast: Option<Vec<u8>>,
         recognition: Vec<u8>,
         dictionary: Vec<u8>,
         factory: Option<&dyn NetworkFactory>,
     ) -> Result<PpOcr, OcrError> {
-        let dictionary = verified(PPOCR_DICTIONARY, PPOCR_DICTIONARY_SHA256, dictionary)?;
-        let yml = String::from_utf8(dictionary).map_err(|e| OcrError::Load(PPOCR_DICTIONARY.into(), e.to_string()))?;
         let model = |name: &str, sha256: &str, data: Vec<u8>| -> Result<Box<dyn Network>, OcrError> {
             let data = verified(name, sha256, data)?;
             Ok(Box::new(Rten(rten::Model::load(data).map_err(|e| OcrError::Load(name.into(), e.to_string()))?)))
         };
-        let detection = verified(PPOCR_DETECTION_MODEL, PPOCR_DETECTION_MODEL_SHA256, detection)?;
+        let fast = fast.map(|data| model(PPOCR_FAST_DETECTION_MODEL, PPOCR_FAST_DETECTION_MODEL_SHA256, data)).transpose()?;
+        let dictionary = verified(PPOCR_DICTIONARY, PPOCR_DICTIONARY_SHA256, dictionary)?;
+        let yml = String::from_utf8(dictionary).map_err(|e| OcrError::Load(PPOCR_DICTIONARY.into(), e.to_string()))?;
         let recognition = verified(PPOCR_RECOGNITION_MODEL, PPOCR_RECOGNITION_MODEL_SHA256, recognition)?;
+        let Some(detection) = detection else {
+            let det = fast.ok_or(OcrError::NoPpOcrModels)?;
+            let rec = model(PPOCR_RECOGNITION_MODEL, PPOCR_RECOGNITION_MODEL_SHA256, recognition)?;
+            return Ok(Self::with_networks(det, rec, &yml, PPOCR_ID)?.named_detector(PPOCR_FAST_DETECTION_MODEL));
+        };
+        let detection = verified(PPOCR_DETECTION_MODEL, PPOCR_DETECTION_MODEL_SHA256, detection)?;
         let gpu = factory.map(|f| (f.name(), f.networks(&detection, &recognition)));
         let det = model(PPOCR_DETECTION_MODEL, PPOCR_DETECTION_MODEL_SHA256, detection)?;
         let rec = model(PPOCR_RECOGNITION_MODEL, PPOCR_RECOGNITION_MODEL_SHA256, recognition)?;
         let cpu = Self::with_networks(det, rec, &yml, PPOCR_ID)?;
-        Ok(match gpu {
+        let reader = match gpu {
             None => cpu,
             Some((name, Ok((det, rec)))) => cpu.with_gpu(det, rec, name),
             Some((name, Err(e))) => cpu.with_gpu_refused(format!("the GPU ({name}) is not used: {e}; reading on the CPU")),
+        };
+        Ok(match fast {
+            Some(det) => reader.with_cpu_detector(det, PPOCR_FAST_DETECTION_MODEL),
+            None => reader,
         })
     }
 
     /// A reader over networks run some other way (tests, the benchmark's other runtimes), with
     /// the dictionary from the recogniser's `inference.yml` and `id` as the words' source.
     pub fn with_networks(det: Box<dyn Network>, rec: Box<dyn Network>, dictionary_yml: &str, id: &'static str) -> Result<PpOcr, OcrError> {
-        Ok(PpOcr { det, rec, gpu: None, gpu_refused: None, dict: read_dictionary(dictionary_yml)?, det_side: DEFAULT_DET_SIDE, id })
+        Ok(PpOcr {
+            det,
+            rec,
+            gpu: None,
+            gpu_refused: None,
+            dict: read_dictionary(dictionary_yml)?,
+            det_side: DEFAULT_DET_SIDE,
+            id,
+            cpu_detector: PPOCR_DETECTION_MODEL,
+        })
+    }
+
+    /// The same reader with `det` (from the file `name`) as the CPU's detector, unless a GPU is
+    /// in use: then the CPU keeps the detector the GPU passed its self-check against, so a
+    /// fallback reads as the GPU did.
+    pub fn with_cpu_detector(self, det: Box<dyn Network>, name: &'static str) -> PpOcr {
+        if self.gpu.is_some() {
+            return self;
+        }
+        PpOcr { det, ..self }.named_detector(name)
+    }
+
+    fn named_detector(self, name: &'static str) -> PpOcr {
+        PpOcr { cpu_detector: name, ..self }
+    }
+
+    /// The file of the detector the CPU runs (what reads when no GPU does).
+    pub fn cpu_detector(&self) -> &'static str {
+        self.cpu_detector
     }
 
     /// The same reader, running `det` and `rec` on a GPU named `name` first and its own
@@ -1294,6 +1358,55 @@ mod tests {
         let (lines, notes) = ocr.read_noted(&white(320, 64), None).unwrap();
         assert_eq!(text(&lines), "日本");
         assert!(notes.iter().any(|n| n.contains("not finite")), "{notes:?}");
+    }
+
+    /// The mobile detector is found beside the others but is not needed: sets fetched before
+    /// it was added still load. When it is there, the CPU loads it (and not the server one).
+    #[test]
+    fn the_mobile_detector_is_used_when_it_is_beside_the_others() {
+        let dir = tempfile::tempdir().unwrap();
+        for f in [PPOCR_DETECTION_MODEL, PPOCR_RECOGNITION_MODEL, PPOCR_DICTIONARY] {
+            std::fs::write(dir.path().join(f), b"x").unwrap();
+        }
+        assert_eq!(PpOcrModels::in_dir(dir.path()).unwrap().fast_detection, None);
+        let fast = dir.path().join(PPOCR_FAST_DETECTION_MODEL);
+        std::fs::write(&fast, b"x").unwrap();
+        let models = PpOcrModels::in_dir(dir.path()).unwrap();
+        assert_eq!(models.fast_detection.as_deref(), Some(fast.as_path()));
+        // These are not the models: the error names the first file checked, the mobile detector.
+        match PpOcr::load(&models) {
+            Err(OcrError::Load(name, why)) => assert!(name == PPOCR_FAST_DETECTION_MODEL && why.contains("SHA-256"), "{name}: {why}"),
+            Err(e) => panic!("unexpected error {e}"),
+            Ok(_) => panic!("loaded files that are not the models"),
+        }
+    }
+
+    /// With no GPU the CPU reads with the detector it is given; its file is reported.
+    #[test]
+    fn the_cpu_reads_with_the_faster_detector_it_is_given() {
+        let blind = PpOcr::with_networks(det_marking(vec![]), rec_reading(vec![1, 0, 2, 0], 8), YML, PPOCR_ID).unwrap();
+        assert_eq!(blind.cpu_detector(), PPOCR_DETECTION_MODEL);
+        assert_eq!(text(&blind.read(&white(320, 64), None).unwrap()), "", "the first detector finds nothing");
+        let ocr = blind.with_cpu_detector(det_marking(vec![[100, 120, 1500, 200]]), PPOCR_FAST_DETECTION_MODEL);
+        assert_eq!(ocr.cpu_detector(), PPOCR_FAST_DETECTION_MODEL);
+        assert_eq!(text(&ocr.read(&white(320, 64), None).unwrap()), "日本");
+        // A GPU that was refused leaves the CPU free to take it too.
+        let refused = cpu_reader().with_gpu_refused("no GPU".into()).with_cpu_detector(det_marking(vec![]), PPOCR_FAST_DETECTION_MODEL);
+        assert_eq!(refused.cpu_detector(), PPOCR_FAST_DETECTION_MODEL);
+        assert_eq!(text(&refused.read(&white(320, 64), None).unwrap()), "");
+    }
+
+    /// While a GPU reads, the CPU keeps the detector the GPU was checked against, so when the
+    /// GPU fails the CPU reads the same page the same way.
+    #[test]
+    fn with_a_gpu_the_cpu_keeps_the_detector_the_gpu_was_checked_against() {
+        let ocr = cpu_reader()
+            .with_gpu(flaky(det_marking(vec![[100, 120, 1500, 200]]), 1), rec_reading(vec![1, 0, 2, 0], 8), "test GPU".into())
+            .with_cpu_detector(det_marking(vec![]), PPOCR_FAST_DETECTION_MODEL);
+        assert_eq!(ocr.cpu_detector(), PPOCR_DETECTION_MODEL);
+        let (lines, notes) = ocr.read_noted(&white(320, 64), None).unwrap();
+        assert_eq!(ocr.backend(), "rten", "the GPU failed on its second run");
+        assert_eq!(text(&lines), "日本", "the CPU fallback finds the line: {notes:?}");
     }
 
     /// A factory that cannot make the networks leaves the reader on the CPU, saying why.
