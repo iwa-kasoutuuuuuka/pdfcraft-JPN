@@ -3176,6 +3176,20 @@ usage = "PP-OCRv5 engine (ppocr): the character list (character_dict) it decodes
 sha256 = "2c719dba044c4e2228aef8ff92f5f575394d75d24c16de096a33b7cfd902f66d"
 optional = true
 
+[[fetched]]
+file = "PP-OCRv5_mobile_det.onnx"
+url = "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx"
+title = "PP-OCRv5 mobile text detection model"
+author = "The PaddlePaddle Authors (PaddleOCR)"
+source = "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/tree/e6f4fa85f00e168c862bc462aebca69eef9b3d3d (official ONNX export; model card licence apache-2.0)"
+licence = "Apache-2.0"
+licence_url = "https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/dab3fe35379033fdcb2d0e9572fac0b36c9a9ebf/LICENSE"
+licence_sha256 = "3840c5c0c61c294264d2dd77b8777be6ddd90121ef4e0e64abcd22edea581d6e"
+kind = "model"
+usage = "PP-OCRv5 engine (ppocr): finds text lines when reading on the CPU (the GPU runs the server detector), downloaded only when the user asks (Preferences > Text recognition, or pdfcraft-cli models fetch), or by cargo xtask models --optional; never in the repository or a release (docs/ocr-ppocr.ja.md)"
+sha256 = "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d"
+optional = true
+
 [[build_input]]
 name = "craft-i18n"
 option = "CRAFT_I18N_DIR"

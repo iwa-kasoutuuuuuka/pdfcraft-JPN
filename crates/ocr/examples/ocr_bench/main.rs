@@ -650,7 +650,7 @@ fn find_engine(name: &str, args: &Args, extra: Extra<'_>) -> Option<Box<dyn Reco
 fn load_ppocr(args: &Args, runtime: ppocr::Runtime, what: &str) -> Option<Box<dyn Recognizer>> {
     match ppocr::find(args.models.as_ref(), args.det_side, runtime) {
         Ok((e, seconds)) => {
-            println!("ocr-bench: PP-OCRv5 server det/rec loaded with {what} in {seconds:.1} s (detection side {})", e.det_side());
+            println!("ocr-bench: PP-OCRv5 loaded with {what} in {seconds:.1} s (detector {}, side {})", e.cpu_detector(), e.det_side());
             Some(Box::new(e))
         }
         Err(e) => {
