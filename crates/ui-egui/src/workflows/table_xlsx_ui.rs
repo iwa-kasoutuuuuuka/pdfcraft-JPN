@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use pdfcraft_engine::table_csv::TableCsvOptions;
 use pdfcraft_engine::table_xlsx::TableXlsxOptions;
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::file_filter::AddFilterAnyCase as _;
 use crate::table_csv_ui::TableCsvDraft;
 use crate::theme::{self, Tokens};
