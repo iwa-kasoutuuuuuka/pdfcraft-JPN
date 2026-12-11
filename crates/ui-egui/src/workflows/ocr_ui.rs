@@ -908,6 +908,8 @@ impl PdfCraftApp {
         #[cfg(not(target_arch = "wasm32"))]
         self.poll_model_download();
         self.poll_ocr_folder();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.poll_scan();
         #[cfg(target_arch = "wasm32")]
         self.pump_web_ocr();
         if let Some(b) = self.ocr_batch.clone() {

@@ -59,6 +59,13 @@ getrandom = "0.4"
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.4", features = ["wasm_js"] }
 
+[target.'cfg(windows)'.dependencies]
+# Scanners (scanner/winrt.rs): Windows.Devices.Scanners through the safe WinRT projection, the
+# same 0.62 line as the OCR crate. windows-future is already in the graph through it; named here
+# for the scan's progress handler.
+windows = { version = "0.62", default-features = false, features = ["std", "Devices_Enumeration", "Devices_Scanners", "Foundation_Collections", "Storage", "Storage_Search"] }
+windows-future = { version = "0.3", default-features = false }
+
 [dev-dependencies]
 pdfcraft-testkit = { workspace = true }
 # JBIG2 fixtures (`encode_jbig2_generic`).

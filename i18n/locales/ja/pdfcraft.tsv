@@ -4800,3 +4800,10 @@ calendar weekday	We	水
 	PP-OCRv5 is ready to use	PP-OCRv5 を使えるようになりました
 	The download was cancelled; nothing was saved	ダウンロードを中止しました。何も保存していません
 	The PP-OCRv5 models were not installed: {why}	PP-OCRv5 のモデルをインストールできませんでした: {why}
+	Insert pages from scanner…	スキャナーからページを挿入…
+	Insert pages from scanner	スキャナーからページを挿入
+	Stop scanning	スキャンを停止
+	Stopping…	停止しています…
+scan colour	Colour	カラー
+	The scan is too large:	スキャンが大きすぎます:
+	The scanner gave a page PdfCraft can't read:	スキャナーから PdfCraft で読めないページが届きました:

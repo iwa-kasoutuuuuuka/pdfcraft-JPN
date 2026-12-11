@@ -129,7 +129,8 @@ const FILE: &[&str] = &[
     SEP,
     "print.dialog",
 ];
-const CREATE: &[&str] = &["create.file", "create.multiple", "create.multiple_separate", "create.images", "create.clipboard", "create.vertical"];
+const CREATE: &[&str] =
+    &["create.file", "create.multiple", "create.multiple_separate", "create.images", "create.scanner", "create.clipboard", "create.vertical"];
 const EXPORT: &[&str] = &["export.docx", "export.pptx", "export.rtf", "export.html", "export.text", SEP, "export.image", "export.all_images"];
 const PROTECT: &[&str] = &["protect.password", "protect.remove", "protect.unlock", SEP, "protect.properties"];
 const EDIT: &[&str] = &[
@@ -180,6 +181,7 @@ const PAGES: &[&str] = &[
     SEP,
     "page.insert_blank",
     "page.insert",
+    "page.insert_scanner",
     "page.replace",
     "page.extract",
     "page.split",

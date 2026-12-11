@@ -35,6 +35,7 @@ mod ocr_export;
 mod printing;
 mod reading;
 mod redact;
+mod scanning;
 mod seal;
 mod signing;
 mod table_csv;
@@ -111,6 +112,11 @@ pub struct Automation {
     /// OCR jobs run PP-OCRv5 on the registered GPU backend (`pdfcraft-cli --gpu`); off by
     /// default, by the owner's decision.
     gpu: bool,
+    /// The scanners `scanner_list`, `scan_create` and `page_insert_scan` use. `None` until the
+    /// host allows scanning ([`Automation::with_scanner`], `pdfcraft-cli --scanner`), so no tool
+    /// call feeds paper unless the person running it said so; `Some(None)`: allowed, but this
+    /// platform has no scanners.
+    scanner: Option<Option<Arc<dyn pdfcraft_engine::scanner::ScannerBackend>>>,
 }
 
 impl Default for Automation {
@@ -133,6 +139,7 @@ impl Automation {
             next_ocr_review: 0,
             objects_clipboard: None,
             gpu: false,
+            scanner: None,
         }
     }
 
