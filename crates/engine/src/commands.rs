@@ -334,6 +334,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("redact.clear", "Clear redaction marks", None, None, HasRedactions, "eraser"),
     c("protect.remove_hidden", "Remove hidden information…", None, None, Modification, "eye-off"),
     c("redact.sanitize", "Sanitize document…", None, None, Modification, "sparkles"),
+    c("redact.folder", "Redact a folder…", None, None, Nothing, "files"),
     c("form.field.properties", "Field properties…", None, None, HasFields, "settings-2"),
     c("form.add.text", "Add a text field", None, None, Modification, "text-cursor-input"),
     c("form.add.text_table", "Add text field table", None, None, Modification, "grid-3x3"),

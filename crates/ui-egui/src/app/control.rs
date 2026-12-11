@@ -128,6 +128,7 @@ impl PdfCraftApp {
                     "export-tables-csv" => Some(Dialog::ExportTablesCsv),
                     "blank-pages" => Some(Dialog::BlankPages),
                     "ocr-folder" => Some(Dialog::OcrFolder),
+                    "redact-folder" => Some(Dialog::RedactFolder),
                     "js-console" => Some(Dialog::JsConsole),
                     "document-js" => Some(Dialog::DocumentJs),
                     "preferences" => Some(Dialog::Preferences),

@@ -469,6 +469,10 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             req.close = go || cancel;
             return false;
         }
+        Dialog::RedactFolder => {
+            req.close = crate::redact_folder_ui::body(ui, app, &t);
+            return false;
+        }
         Dialog::OcrFolder => {
             req.close = crate::ocr_folder_ui::body(ui, app, &t);
             return false;

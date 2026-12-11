@@ -317,6 +317,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 item("Find text and redact", "file-search", "redact.search", Ready),
                 item("Set properties", "settings-2", "redact.properties", Ready),
                 item("Sanitize document", "sparkles", "redact.sanitize", Ready),
+                item("Redact a folder", "files", "redact.folder", Ready),
             ],
         }],
     },

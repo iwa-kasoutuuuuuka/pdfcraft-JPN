@@ -213,6 +213,7 @@ use workflows::ocr_verify;
 use workflows::ocr_web;
 use workflows::optimize_ui;
 use workflows::print_ui;
+use workflows::redact_folder_ui;
 use workflows::scan_clean_ui;
 use workflows::table_csv_ui;
 use workflows::table_xlsx_ui;
@@ -624,6 +625,8 @@ pub struct PdfCraftApp {
     pub blank_pages: blank_pages_ui::BlankPagesState,
     /// Scan & OCR: OCR a folder: the dialog's choices, the running job and the last summary.
     pub ocr_folder: ocr_folder_ui::OcrFolderState,
+    /// Protect ▸ Redact a folder: the scan, the confirmed hits and the redaction run.
+    pub redact_folder: redact_folder_ui::RedactFolderState,
     pub ocr_batch: Option<std::sync::Arc<std::sync::Mutex<ocr_ui::BatchProgress>>>,
     /// The web build's files being read in Web Workers (progress in `ocr_batch`).
     #[cfg(target_arch = "wasm32")]

@@ -21,6 +21,7 @@ pub(super) mod ocr_verify;
 pub(super) mod ocr_web;
 pub(super) mod optimize_ui;
 pub(super) mod print_ui;
+pub(super) mod redact_folder_ui;
 pub(super) mod scan_clean_ui;
 pub(super) mod source_prompt;
 pub(super) mod table_csv_ui;

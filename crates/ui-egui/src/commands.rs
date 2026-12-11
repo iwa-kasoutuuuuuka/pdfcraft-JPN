@@ -553,6 +553,7 @@ impl PdfCraftApp {
                 self.dialog = Some(Dialog::ExportTablesCsv);
             }
             "ocr.folder" => self.dialog = Some(Dialog::OcrFolder),
+            "redact.folder" => self.dialog = Some(Dialog::RedactFolder),
             "ocr.recognize_batch" => self.ocr_files_dialog(),
             "ocr.correct" => self.ocr_verify.open = true,
             "edit.edit_text" => {

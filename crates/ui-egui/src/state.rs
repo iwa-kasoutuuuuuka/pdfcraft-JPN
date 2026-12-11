@@ -191,6 +191,8 @@ pub enum Dialog {
     BlankPages,
     /// Scan & OCR ▸ OCR a folder.
     OcrFolder,
+    /// Protect ▸ Redact a folder (personal information, report then confirmed copies).
+    RedactFolder,
     /// The JavaScript console (⌘J).
     JsConsole,
     /// Document JavaScripts.
