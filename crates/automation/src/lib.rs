@@ -62,6 +62,7 @@ mod dispatch;
 mod documents;
 mod error;
 mod json;
+mod page_separators;
 mod pages;
 mod paths;
 

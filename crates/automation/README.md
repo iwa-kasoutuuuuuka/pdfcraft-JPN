@@ -375,6 +375,13 @@ geometry, not spaces. `layout: "per_table"` (default) writes `<stem>_p<page>_t<n
 `path`; `"one_file"` writes every table to `path`, a blank line between tables. Nothing is written
 when no table is found.
 
+`page_find_blank {doc, pages?, tolerance_ppm?, margin_mm?}` (read only) says which pages of a scanned
+batch are blank: no text, and once the paper is evened out (grey sheets, show-through) at most
+`tolerance_ppm` millionths of ink outside a `margin_mm` band. A page number, seal or stamp alone is
+not blank. `page_find_separators {doc, pages?}` (read only) finds QR separator sheets made by
+`separator_sheet_create {names?, size?, out?, open?}`. `doc_split` takes `separators` (page numbers)
+or `qr_separators: true` and leaves the separator pages out of every part.
+
 `ocr_folder {folder, recursive?, output_dir?, suffix?, skip_with_text?, overwrite?}` makes every PDF
 in a folder searchable, one file at a time (same OCR defaults). Results go beside the sources as
 `<name>_ocr.pdf`, or into `output_dir` under the same names and subfolders. A source is replaced only

@@ -195,6 +195,7 @@ use widgets::icon_data;
 pub use widgets::icons;
 use workflows::a11y_ui;
 use workflows::actions_ui;
+use workflows::blank_pages_ui;
 use workflows::combine_grid;
 use workflows::combine_ui;
 use workflows::compare_ui;
@@ -618,6 +619,8 @@ pub struct PdfCraftApp {
     pub ocr_export_draft: ocr_export_ui::OcrExportDraft,
     /// Scan & OCR: Export tables to CSV: the dialog's choices.
     pub table_csv_draft: table_csv_ui::TableCsvDraft,
+    /// Organize pages ▸ Blank pages and separator sheets: the dialog's choices, the search and its candidates.
+    pub blank_pages: blank_pages_ui::BlankPagesState,
     /// Scan & OCR: OCR a folder: the dialog's choices, the running job and the last summary.
     pub ocr_folder: ocr_folder_ui::OcrFolderState,
     pub ocr_batch: Option<std::sync::Arc<std::sync::Mutex<ocr_ui::BatchProgress>>>,

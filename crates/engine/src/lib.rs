@@ -44,6 +44,7 @@ pub mod ocr_folder;
 mod open;
 pub mod optimizer;
 mod page_filter;
+pub mod page_separators;
 mod pictures;
 pub mod pii_ja;
 pub mod print_raster;

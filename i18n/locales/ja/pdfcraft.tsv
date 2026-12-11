@@ -4800,3 +4800,34 @@ calendar weekday	We	水
 	PP-OCRv5 is ready to use	PP-OCRv5 を使えるようになりました
 	The download was cancelled; nothing was saved	ダウンロードを中止しました。何も保存していません
 	The PP-OCRv5 models were not installed: {why}	PP-OCRv5 のモデルをインストールできませんでした: {why}
+	Blank pages and separator sheets…	白紙ページと区切り紙…
+	Create separator sheet…	区切り紙を作成…
+	Blank pages	白紙ページ
+	Separator sheet	区切り紙
+	Blank Pages and Separator Sheets	白紙ページと区切り紙
+	Finds the blank pages or the separator sheets of a scanned batch. Check the pages in the pictures, then delete them or split the document there.	スキャンした束から白紙ページまたは区切り紙を探します。サムネイルでページを確認してチェックを付けてから、削除するか、そこで文書を分割します。
+	Look for	探すもの
+	QR separator sheets	QR の区切り紙
+	How much stray ink (dust, specks) a blank page may have, in millionths of the page. Higher finds more pages but may take a page with a small mark.	白紙とみなすページに許す汚れ(ほこり・点)の量です(ページの 100 万分の 1 単位)。大きくすると見つかるページが増えますが、小さな書き込みのあるページも含まれることがあります。
+	Ignore the edges	端を無視する
+	A band along each edge that is not looked at: scanner borders and punch holes	スキャナーの黒い縁やパンチ穴のある、各辺に沿った帯は判定に使いません
+	Pages with text, a page number, a stamp or a seal are never taken for blank.	文字・ページ番号・スタンプ・印影のあるページは白紙とみなしません。
+	Open a scanned document to find its blank pages or separator sheets.	白紙ページや区切り紙を探すには、スキャンした文書を開いてください。
+	Page {d} of {t}	{t} ページ中 {d} ページ目
+	No blank pages among the {n} pages looked at.	調べた {n} ページに白紙ページはありませんでした。
+	No separator sheets among the {n} pages looked at.	調べた {n} ページに区切り紙はありませんでした。
+@plural	{n} page looks blank. Check the pages to delete or to split at.|{n} pages look blank. Check the pages to delete or to split at.	{n} ページが白紙のようです。削除または分割の位置にするページにチェックを付けてください。
+@plural	{n} separator sheet was found. The document is split at the checked sheets, which are left out.|{n} separator sheets were found. The document is split at the checked sheets, which are left out.	区切り紙が {n} 枚見つかりました。チェックした区切り紙の位置で文書を分割します(区切り紙は含めません)。
+	Pages that could not be drawn were left alone: {pages}	描画できなかったページはそのままにしました: {pages}
+	Check all	すべてチェック
+	Uncheck all	すべてのチェックを外す
+	Split at checked pages…	チェックしたページで分割…
+	Delete checked pages	チェックしたページを削除
+	Print one in front of each document before scanning; the scan is split at the sheets. A name that is not in Latin letters is kept in the QR code only.	スキャンする前に、各文書の前に 1 枚ずつ印刷して挟みます。スキャンした PDF はこの紙の位置で分割されます。英数字以外の名前(日本語など)は紙には印字されず、QR コードにだけ入ります。
+	Next document's name (optional)	次の文書の名前(省略可)
+	Create separator sheet	区切り紙を作成
+	Looking at the pages stopped unexpectedly	ページの判定が予期せず止まりました
+	The search was stopped.	検索を中止しました。
+@plural	Deleted {n} blank page.|Deleted {n} blank pages.	白紙ページを {n} ページ削除しました。
+	No pages are left to split into files	ファイルに分けるページが残っていません
+	Created a separator sheet: print it and put it in front of a document before scanning	区切り紙を作成しました。印刷して、スキャンする前に文書の前に挟んでください

@@ -22,6 +22,7 @@ mod actions;
 mod animate;
 mod attach_picker_target;
 mod attachment_row;
+mod blank_pages;
 mod bookmark_position;
 mod bookmarks;
 mod bulk_fields;

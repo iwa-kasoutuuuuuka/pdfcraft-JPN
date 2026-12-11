@@ -455,6 +455,11 @@ impl PdfCraftApp {
                 self.dialog = Some(Dialog::RotatePages);
             }
             "page.split" => self.dialog = Some(Dialog::Split),
+            "page.find_blank" => self.dialog = Some(Dialog::BlankPages),
+            "page.separator_sheet" => {
+                self.blank_pages.mode = crate::blank_pages_ui::FindMode::Qr;
+                self.dialog = Some(Dialog::BlankPages);
+            }
             _ => return None,
         }
         Some(true)

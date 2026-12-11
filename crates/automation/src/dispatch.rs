@@ -160,6 +160,9 @@ impl Automation {
             "doc_combine" => self.doc_combine(&a)?,
             "doc_create_multiple" => self.doc_create_multiple(&a)?,
             "doc_split" => self.doc_split(&a)?,
+            "page_find_blank" => self.page_find_blank(&a)?,
+            "page_find_separators" => self.page_find_separators(&a)?,
+            "separator_sheet_create" => self.separator_sheet_create(&a)?,
             "edit_undo" => {
                 let id = self.doc(&a)?.id;
                 let label = self.session.undo(id).map_err(failed)?.to_string();

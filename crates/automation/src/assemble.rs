@@ -371,14 +371,22 @@ impl Automation {
         let stem = Path::new(&doc.name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "part".into());
         let bookmarks = a.opt_bool("bookmarks")?.unwrap_or(false);
         let max_mb = a.opt_num("max_mb")?;
-        let chosen = [a.get("every").is_some(), a.get("before").is_some(), bookmarks, max_mb.is_some()].iter().filter(|x| **x).count();
+        let qr = a.opt_bool("qr_separators")?.unwrap_or(false);
+        let separators = a.get("separators").is_some();
+        let chosen =
+            [a.get("every").is_some(), a.get("before").is_some(), bookmarks, max_mb.is_some(), separators, qr].iter().filter(|x| **x).count();
         if chosen != 1 {
             return Err(ToolError::InvalidArgs(
-                "pass exactly one of every (pages per file), before (page numbers), bookmarks: true, or max_mb".into(),
+                "pass exactly one of every (pages per file), before (page numbers), bookmarks: true, max_mb, separators (page numbers) or qr_separators: true".into(),
             ));
         }
         let mut titles: Vec<(usize, String)> = Vec::new();
-        let parts = if let Some(mb) = max_mb {
+        let parts = if separators || qr {
+            // Separator pages (blank pages or QR sheets) are left out of every part.
+            let (ranges, names) = self.separator_split_plan(a, qr)?;
+            titles = ranges.iter().zip(names).filter_map(|(r, n)| n.map(|n| (r.start, n))).collect();
+            self.session.split_parts(id, &ranges).map_err(failed)?
+        } else if let Some(mb) = max_mb {
             if !mb.is_finite() || mb <= 0.0 {
                 return Err(ToolError::InvalidArgs("max_mb must be positive".into()));
             }

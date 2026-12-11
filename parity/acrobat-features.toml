@@ -2978,6 +2978,30 @@ evidence = ["crates/ui-egui/tests/it/editing.rs::split_dialog_writes_one_file_pe
 notes = "Each part carries the PDF/X output intent and identification (#263), as Extract does."
 
 [[feature]]
+id = "organize.blank-pages"
+title = "Find blank pages in scans, confirm them on thumbnails, delete or split at them"
+area = "D"
+tier = "P2"
+milestone = "M4"
+status = "shipped"
+commands = ["page.find_blank"]
+tools = ["page_find_blank", "doc_split", "page_delete"]
+evidence = ["crates/engine/src/page_separators/tests.rs::blank_pages_are_found_and_page_numbers_seals_and_text_are_not_blank", "crates/automation/tests/it/page_separators.rs::blank_pages_are_found_without_changes_and_split_at_or_deleted", "crates/ui-egui/tests/it/blank_pages.rs::blank_pages_are_shown_then_deleted_or_split_at_only_when_asked"]
+notes = "pdfcraft-JPN extra (no Acrobat command of its own). Organize pages > Blank pages. A page with text is never blank; otherwise it is drawn at 150 dpi (comments and stamps included), cleaned as Enhance scanned file cleans a scan so grey paper and show-through (裏写り) turn white, edges (default 5 mm) and specks under about 0.3 mm² are ignored, and it is blank when the ink left is at most a tolerance (default 10 ppm of the area). Page numbers alone, seals and dark pages are not blank. Candidates are shown as thumbnails with check boxes; nothing is deleted until the user deletes the checked pages (one undoable step) or splits at them (separators left out). Thresholds are tuned on synthetic scans only, not on a corpus of real scans."
+
+[[feature]]
+id = "organize.qr-separator-split"
+title = "Split a scanned batch at QR separator sheets, and create the sheets"
+area = "D"
+tier = "P2"
+milestone = "M4"
+status = "partial"
+commands = ["page.find_blank", "page.separator_sheet"]
+tools = ["page_find_separators", "doc_split", "separator_sheet_create"]
+evidence = ["crates/engine/src/page_separators/tests.rs::separator_sheets_are_read_back_with_their_names", "crates/automation/tests/it/page_separators.rs::qr_separator_sheets_split_a_batch_and_name_the_parts", "crates/ui-egui/tests/it/blank_pages.rs::a_separator_sheet_is_made_and_opened_without_a_document"]
+notes = "pdfcraft-JPN extra. Sheets carry a QR code PDFCRAFT-SEPARATOR[:name] (qrcodegen, MIT) read back with quircs (MIT); other QR codes are ignored. Parts after a named sheet are named after it; the sheets are left out. Partial: the sheet's label is Helvetica, so a Japanese name is in the code only; read back only from PDF-drawn sheets in tests, never from a printed and scanned sheet; codes much smaller than about 15 mm may not be read at 150 dpi."
+
+[[feature]]
 id = "organize.split-before-pages"
 title = "Split before chosen pages"
 area = "D"

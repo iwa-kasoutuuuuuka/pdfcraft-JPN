@@ -126,6 +126,7 @@ impl PdfCraftApp {
                     "enhance-scan" => Some(Dialog::EnhanceScan),
                     "export-ocr-text" => Some(Dialog::ExportOcrText),
                     "export-tables-csv" => Some(Dialog::ExportTablesCsv),
+                    "blank-pages" => Some(Dialog::BlankPages),
                     "ocr-folder" => Some(Dialog::OcrFolder),
                     "js-console" => Some(Dialog::JsConsole),
                     "document-js" => Some(Dialog::DocumentJs),

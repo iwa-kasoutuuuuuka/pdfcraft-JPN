@@ -369,11 +369,37 @@ pub fn tools() -> Vec<ToolDef> {
                 }),
                 &["paths"],
             )),
-        t("doc_split", "Split a document", "Split into several files written to out_dir: every N pages, before given pages, at top-level bookmarks (bookmarks: true; files named after them, repeated titles get -2, -3), or by file size (max_mb). Files are <name>-partK.pdf.")
+        t("doc_split", "Split a document", "Split into several files written to out_dir: every N pages, before given pages, at top-level bookmarks (bookmarks: true; files named after them, repeated titles get -2, -3), by file size (max_mb), at separator pages that are left out of every part (separators: page numbers, such as the blank pages page_find_blank reports), or at the QR separator sheets found in the document (qr_separators: true; sheets made by separator_sheet_create; each part after a named sheet is named after it). Files are <name>-partK.pdf.")
             .cmd("page.split")
             .with(schema(
-                json!({ "doc": doc(), "every": { "type": "integer", "minimum": 1 }, "before": pages("that start a new part"), "bookmarks": { "type": "boolean" }, "max_mb": { "type": "number", "exclusiveMinimum": 0 }, "out_dir": { "type": "string" } }),
+                json!({ "doc": doc(), "every": { "type": "integer", "minimum": 1 }, "before": pages("that start a new part"), "bookmarks": { "type": "boolean" }, "max_mb": { "type": "number", "exclusiveMinimum": 0 }, "separators": pages("that separate the parts and are left out"), "qr_separators": { "type": "boolean" }, "out_dir": { "type": "string" } }),
                 &["doc", "out_dir"],
+            )),
+        t("page_find_blank", "Find blank pages", "Organize pages ▸ Blank pages and separator sheets: which pages of a scanned batch are blank, without changing anything (delete them with page_delete or split at them with doc_split separators after the user has confirmed). A page with any text (a recognised scan's invisible text included) is never blank. Otherwise the page is drawn at 150 dpi as it displays (comments and stamps included), the paper is evened out as Enhance scanned file does so a grey sheet and faint show-through from the back turn white, a band of margin_mm along the edges is not looked at, and marks smaller than about 0.3 mm² (dust) don't count; the page is blank when the ink left covers at most tolerance_ppm millionths of the area (default 10, about 1 mm² on A4, less than a printed page number; at most 1000). A page number alone, a seal or stamp alone, pencil writing or a page dark all over is not blank. Returns blank_pages (1-based) and for every page looked at: page, verdict (blank, text, marks, dark, unreadable), ink_ppm, and error when it could not be drawn (never taken for blank).")
+            .ro()
+            .cmd("page.find_blank")
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "pages": pages("to look at (default: all)"),
+                    "tolerance_ppm": { "type": "integer", "minimum": 0, "maximum": 1000, "description": "Ink a blank page may have, in millionths of the area looked at (default 10)." },
+                    "margin_mm": { "type": "number", "minimum": 0, "maximum": 30, "description": "Band along each edge that is not looked at, in millimetres (default 5)." },
+                }),
+                &["doc"],
+            )),
+        t("page_find_separators", "Find QR separator sheets", "The QR separator sheets in a scanned batch (made by separator_sheet_create: a QR code whose text is PDFCRAFT-SEPARATOR, or PDFCRAFT-SEPARATOR:<name> naming the document that follows), read from the pages drawn at 150 dpi; other QR codes are ignored. Changes nothing. Returns separators [{page, name}] and the parts doc_split qr_separators would write [{first_page, last_page, name}] (the sheets left out).")
+            .ro()
+            .with(schema(json!({ "doc": doc(), "pages": pages("to look at (default: all)") }), &["doc"])),
+        t("separator_sheet_create", "Create separator sheets", "Organize pages ▸ Blank pages and separator sheets ▸ Create separator sheet: a PDF of separator sheets to print and put in front of each document of a batch before scanning, so doc_split qr_separators can split the scan there. Each sheet has a large QR code (PDFCRAFT-SEPARATOR, or PDFCRAFT-SEPARATOR:<name>) and labels in Helvetica; a name Helvetica can't draw (Japanese) is carried in the code only and the label says so. names lists one entry per sheet (a name of up to 80 characters, or null; default one sheet without a name; at most 100). size a4 (default) or letter.")
+            .cmd("page.separator_sheet")
+            .with(schema(
+                json!({
+                    "names": { "type": "array", "items": { "type": ["string", "null"] }, "minItems": 1, "maxItems": 100 },
+                    "size": { "type": "string", "enum": ["a4", "letter"] },
+                    "out": save_out.clone(),
+                    "open": open.clone(),
+                }),
+                &[],
             )),
         t(
             "bookmark_list",
