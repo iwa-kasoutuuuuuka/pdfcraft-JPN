@@ -23,6 +23,7 @@ pub(super) mod ocr_web;
 pub(super) mod optimize_ui;
 pub(super) mod print_ui;
 pub(super) mod redact_folder_ui;
+pub(super) mod read_aloud_ui;
 pub(super) mod scan_clean_ui;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod scanner_ui;

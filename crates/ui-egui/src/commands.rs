@@ -103,6 +103,7 @@ impl PdfCraftApp {
                 "comment.paste" => self.comment_clipboard.is_some(),
                 "view.previous_view" => self.active.and_then(|i| self.views.get(i)).is_some_and(|v| !v.back.is_empty()),
                 "view.next_view" => self.active.and_then(|i| self.views.get(i)).is_some_and(|v| !v.forward.is_empty()),
+                id if crate::read_aloud_ui::is_read_aloud(id) => self.read_aloud_enabled(id),
                 _ => true,
             }
     }
@@ -127,6 +128,9 @@ impl PdfCraftApp {
 
     /// Why the command can't run right now, for the user.
     fn disabled_reason(&self, spec: &CommandSpec) -> String {
+        if let Some(why) = self.read_aloud_disabled_reason(spec.id) {
+            return why;
+        }
         match spec.needs {
             commands::Needs::Undo => tl!("Nothing to undo").to_string(),
             commands::Needs::Redo => tl!("Nothing to redo").to_string(),
@@ -170,6 +174,9 @@ impl PdfCraftApp {
             let why = self.disabled_reason(spec);
             self.notify(why);
             return false;
+        }
+        if self.run_read_aloud_command(id).is_some() {
+            return true;
         }
         let active = self.active;
         let targets = active.map(|i| self.views[i].target_pages()).unwrap_or_default();

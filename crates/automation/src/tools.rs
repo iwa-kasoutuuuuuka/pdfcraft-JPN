@@ -1462,6 +1462,37 @@ pub fn tools() -> Vec<ToolDef> {
             .ro()
             .cmd("a11y.find_untagged")
             .with(schema(json!({ "doc": doc(), "pages": pages("to search (default: all)") }), &["doc"])),
+        // pdfcraft-JPN: Read Out Loud (pdfcraft_engine::read_aloud).
+        t("read_aloud_text", "Read Out Loud: text", "What View ▸ Read Out Loud says for pages (default all) or for the text inside rect on them ([x0, y0, x1, y1] in points from the top-left of the displayed page, as a selection): the page text in reading order (vertical Japanese columns right to left), paragraphs joined, cut into passages of at most 400 characters at sentence ends. Ruby (small kana beside the kanji it reads) is left out, so a word is not said twice; ruby_left_out counts the glyphs dropped. Pages without text (scans before OCR) give no passages. Returns passages (page, text) and characters. Works on every platform. The document must allow copying.")
+            .ro()
+            .cmd("a11y.read_aloud_page")
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "pages": pages("to read (default: all)"),
+                    "rect": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "Only the text inside [x0, y0, x1, y1] (points, top-left origin)." },
+                }),
+                &["doc"],
+            )),
+        t("read_aloud_voices", "Read Out Loud: voices", "The Windows speech voices installed (id, name, language such as ja-JP, gender) and the default one. supported is false on other platforms, where Read Out Loud is not offered; note says why when there is nothing to choose from.")
+            .ro()
+            .cmd("a11y.read_aloud_options")
+            .with(schema(json!({}), &[])),
+        t("read_aloud_save", "Read Out Loud to a WAV file", "Speak what read_aloud_text gives for pages (default all) or rect with a Windows speech voice and write it as one WAV file (written atomically; an existing file is replaced). voice is an id or name from read_aloud_voices; without it Japanese passages get a Japanese voice and others the default voice. rate (0.5 to 3, 1 normal), pitch (0 to 2, 1 normal), volume (0 to 1). Nothing is played. Windows only: elsewhere it fails saying so. Fails when there is no text to read. Returns path, bytes, seconds, passages and ruby_left_out. Paths honour root. Like a screen reader, it reads documents that forbid copying.")
+            .cmd("a11y.read_aloud_to_end")
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "path": { "type": "string", "description": "The .wav file to write." },
+                    "pages": pages("to read (default: all)"),
+                    "rect": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "Only the text inside [x0, y0, x1, y1] (points, top-left origin)." },
+                    "voice": { "type": "string", "description": "A voice id or name from read_aloud_voices." },
+                    "rate": { "type": "number", "minimum": 0.5, "maximum": 3, "description": "Speed (default 1)." },
+                    "pitch": { "type": "number", "minimum": 0, "maximum": 2, "description": "Pitch (default 1)." },
+                    "volume": { "type": "number", "minimum": 0, "maximum": 1, "description": "Volume (default 1)." },
+                }),
+                &["doc", "path"],
+            )),
         t("accessibility_report", "Accessibility report", "Run the full check and write the accessibility report (HTML) to path; returns the results too. Takes the same options as accessibility_check.")
             .destructive()
             .cmd("a11y.report")

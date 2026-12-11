@@ -52,6 +52,8 @@ pub mod print_raster;
 pub mod printcheck;
 mod protection;
 pub mod redact_folder;
+// pdfcraft-JPN: Read Out Loud with the Windows speech voices.
+pub mod read_aloud;
 mod rich_copy;
 pub mod scan_clean;
 mod scan_colours;

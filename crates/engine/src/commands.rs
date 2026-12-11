@@ -394,6 +394,14 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("a11y.alt_text", "Add alternate text…", None, None, Modification, "image"),
     c("a11y.autotag_fields", "Tag form fields", None, None, Modification, "tag"),
     c("a11y.tags", "Tags panel", None, None, Document, "tag"),
+    // pdfcraft-JPN Read Out Loud (read_aloud), on Windows only: the frontend hides them elsewhere
+    // (`read_aloud::supported`). Reading aloud is assistive use, which no permission forbids.
+    c("a11y.read_aloud_page", "Read this page only", None, None, Document, "book-open"),
+    c("a11y.read_aloud_to_end", "Read to end of document", None, None, Document, "file-text"),
+    c("a11y.read_aloud_selection", "Read selected text aloud", None, None, Document, "text-select"),
+    c("a11y.read_aloud_pause", "Pause / resume reading", None, None, Nothing, "circle-dashed"),
+    c("a11y.read_aloud_stop", "Stop reading", None, None, Nothing, "square"),
+    c("a11y.read_aloud_options", "Reading options…", None, None, Nothing, "sliders-horizontal"),
     c("export.all_images", "Export all images…", FILE, None, Copying, "image"),
     c("edit.header_footer", "Add header & footer…", None, None, Modification, "heading"),
     c("edit.header_footer.update", "Update header & footer…", None, None, Marks(crate::MarkKind::HeaderFooter), "heading"),

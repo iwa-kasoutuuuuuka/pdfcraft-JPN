@@ -24,6 +24,7 @@ mod ocr_text_folder;
 mod optimize_content_boundaries;
 mod page_separators;
 mod portfolio_info;
+mod read_aloud;
 mod redact_after_stray_q_form;
 mod redact_folder;
 mod redact_text_after_q;

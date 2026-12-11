@@ -4921,3 +4921,17 @@ calendar weekday	We	水
 scan colour	Colour	カラー
 	The scan is too large:	スキャンが大きすぎます:
 	The scanner gave a page PdfCraft can't read:	スキャナーから PdfCraft で読めないページが届きました:
+	Read selected text aloud	選択したテキストを読み上げ
+	Read Out Loud needs Windows: it speaks with the Windows speech voices	読み上げには Windows が必要です（Windows の音声で読み上げます）
+	Select the text to read first	読み上げるテキストを先に選択してください
+	Read Out Loud stopped: {why}	読み上げを停止しました: {why}
+	Nothing is being read aloud	読み上げ中ではありません
+	There is no text to read here. Scanned pages need OCR (Scan & OCR ▸ Recognize text) first.	ここには読み上げるテキストがありません。スキャンしたページは、先に OCR（スキャンと OCR ▸ テキストを認識）が必要です。
+	Reading options	読み上げオプション
+	Automatic (a Japanese voice for Japanese text)	自動（日本語の文は日本語の音声）
+	No speech voice is installed. Add one in Windows Settings ▸ Time & language ▸ Speech.	音声がインストールされていません。Windows の設定 ▸ 時刻と言語 ▸ 音声認識 で追加してください。
+	Pitch	高さ
+	Volume	音量
+	Changes apply the next time reading starts.	変更は、次に読み上げを始めたときに反映されます。
+	Windows has no speech voice installed: add one in Settings ▸ Time & language ▸ Speech	Windows に音声がインストールされていません。設定 ▸ 時刻と言語 ▸ 音声認識 で追加してください
+	the audio did not start playing	音声の再生が始まりませんでした

@@ -9426,11 +9426,11 @@ title = "Read out loud (platform TTS)"
 area = "M"
 tier = "P2"
 milestone = "M12"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["a11y.read_aloud_page", "a11y.read_aloud_to_end", "a11y.read_aloud_selection", "a11y.read_aloud_pause", "a11y.read_aloud_stop"]
+tools = ["read_aloud_text", "read_aloud_save"]
+evidence = ["crates/automation/tests/it/read_aloud.rs::read_aloud_text_leaves_out_ruby_and_follows_the_reading_order", "crates/automation/tests/it/read_aloud.rs::read_aloud_save_writes_a_wav_file", "crates/engine/src/read_aloud/tests.rs::horizontal_ruby_is_not_read_twice", "crates/engine/src/read_aloud/tests.rs::vertical_ruby_is_not_read_twice", "crates/engine/src/read_aloud/tests.rs::windows_reader_plays_pauses_and_stops"]
+notes = "pdfcraft-JPN. Windows only (Windows.Media.SpeechSynthesis and MediaPlayer through the windows crate's safe projections); the View ▸ Read Out Loud menu and its commands are hidden elsewhere, and read_aloud_save fails saying so. This page, from this page to the end, or the selection; pause/resume and stop from a bar at the foot of the window. The text is the extracted text in its reading order (縦書き columns right to left) as paragraphs, cut at sentence ends; ruby (small kana beside the kanji it reads, as word processors draw it) is left out by position, and ruby PdfCraft draws is not text. Missing against Acrobat: macOS and Linux voices, highlighting or following the words being read, reading the tag tree's order or /Alt and /ActualText of figures, scanned pages without OCR (nothing to read). Ruby in a tag tree's /Ruby /RT elements is not used; ruby found by position can miss unusual layouts. Not tried against real-world documents."
 
 [[feature]]
 id = "a11y.read-aloud-options"
@@ -9438,11 +9438,11 @@ title = "Read-aloud voice, pitch and speed"
 area = "M"
 tier = "P2"
 milestone = "M12"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["a11y.read_aloud_options"]
+tools = ["read_aloud_voices", "read_aloud_save"]
+evidence = ["crates/automation/tests/it/read_aloud.rs::read_aloud_voices_say_where_they_are", "crates/engine/src/read_aloud/tests.rs::options_are_checked", "crates/engine/src/read_aloud/tests.rs::windows_speaks_into_a_wav_file"]
+notes = "pdfcraft-JPN. Windows only. Reading options: the installed voice (or automatic: a Japanese voice for Japanese text, the default voice otherwise), speed 0.5 to 3, pitch 0 to 2, volume 0 to 1; read_aloud_save takes the same. Applies from the next reading; not remembered between sessions."
 
 [[feature]]
 id = "a11y.replace-page-colors"
