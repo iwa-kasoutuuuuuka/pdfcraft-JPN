@@ -4914,3 +4914,10 @@ calendar weekday	We	水
 	not verified: the redaction audit found text that can still be read under a cover or a mark	未検証: 墨消しの検査で、覆いやマークの下にまだ読める文字が見つかりました
 	not verified: text that was to be removed can still be read	未検証: 削除するはずの文字がまだ読めます
 	the copy on the disk differs from the checked one, so it was removed	ディスク上のコピーが検証したものと異なるため、削除しました
+	Insert pages from scanner…	スキャナーからページを挿入…
+	Insert pages from scanner	スキャナーからページを挿入
+	Stop scanning	スキャンを停止
+	Stopping…	停止しています…
+scan colour	Colour	カラー
+	The scan is too large:	スキャンが大きすぎます:
+	The scanner gave a page PdfCraft can't read:	スキャナーから PdfCraft で読めないページが届きました:

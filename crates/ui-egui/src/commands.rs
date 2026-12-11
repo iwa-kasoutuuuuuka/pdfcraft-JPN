@@ -255,6 +255,12 @@ impl PdfCraftApp {
             "create.multiple" => self.create_multiple_dialog(),
             "create.multiple_separate" => self.create_multiple_separate_dialog(),
             "create.images" => self.create_from_images_dialog(),
+            #[cfg(not(target_arch = "wasm32"))]
+            "create.scanner" => self.open_scanner_dialog(false),
+            #[cfg(not(target_arch = "wasm32"))]
+            "page.insert_scanner" => self.open_scanner_dialog(true),
+            #[cfg(target_arch = "wasm32")]
+            "create.scanner" | "page.insert_scanner" => self.notify_tr("Scanning isn't available in the web version"),
             "create.clipboard" => self.create_from_clipboard(),
             "create.vertical" => self.create_vertical_dialog(),
             "optimize.reduce" => self.reduce_file_size(),

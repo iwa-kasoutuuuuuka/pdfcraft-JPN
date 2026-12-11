@@ -336,6 +336,38 @@ pub fn tools() -> Vec<ToolDef> {
         t("page_insert_file", "Insert pages from a file", "Insert pages of another PDF so the first becomes page `at`. Its bookmarks come along, collapsed under one bookmark named after the file, placed among the document's bookmarks where the pages went. Undoable.")
             .cmd("page.insert")
             .with(schema(json!({ "doc": doc(), "path": { "type": "string" }, "at": { "type": "integer", "minimum": 1 }, "pages": pages("of the source file (default: all)"), "password": source_password() }), &["doc", "path", "at"])),
+        t("scanner_list", "List scanners", "List the scanners connected to this computer (Windows: WIA scanners through Windows.Devices.Scanners), with their ids, names, paper sources (flatbed, feeder) and whether the feeder scans both sides. Never feeds paper. `available` is false, with the `reason`, when scanning is off for automation (pdfcraft-cli without --scanner) or the platform has no scanner support.")
+            .ro()
+            .with(schema(json!({}), &[])),
+        t("scan_create", "Create PDF from scanner", "Scan pages and make them a new PDF, one page per scanned image at the scanner's resolution. Starts the scanner: call it only when the user asked for a scan. Waits until the scan ends. `device` is an id from scanner_list (default: the only scanner); source auto (the scanner's default), flatbed or feeder (every sheet in it); dpi 50-1200 (default 300; the scanner may use the nearest it has); colour colour (default), grey or bw; duplex both sides (feeder only). Writes the PDF to `out` and/or opens it as a new document named `name` (default Scan.pdf; opened only when out is omitted unless `open` says otherwise). Returns `pages`. Needs pdfcraft-cli --scanner.")
+            .cmd("create.scanner")
+            .with(schema(
+                json!({
+                    "device": { "type": "string", "description": "A scanner id from scanner_list." },
+                    "source": { "type": "string", "enum": ["auto", "flatbed", "feeder"] },
+                    "dpi": { "type": "integer", "minimum": 50, "maximum": 1200 },
+                    "colour": { "type": "string", "enum": ["colour", "grey", "bw"] },
+                    "duplex": { "type": "boolean" },
+                    "name": { "type": "string", "description": "Name for the new document (default Scan.pdf)." },
+                    "out": save_out.clone(),
+                    "open": open.clone(),
+                }),
+                &[],
+            )),
+        t("page_insert_scan", "Insert pages from scanner", "Scan pages and insert them so the first becomes page `at`, one page per scanned image. Starts the scanner: call it only when the user asked for a scan. Same scanner options as scan_create. Undoable. Needs pdfcraft-cli --scanner.")
+            .cmd("page.insert_scanner")
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "at": { "type": "integer", "minimum": 1 },
+                    "device": { "type": "string", "description": "A scanner id from scanner_list." },
+                    "source": { "type": "string", "enum": ["auto", "flatbed", "feeder"] },
+                    "dpi": { "type": "integer", "minimum": 50, "maximum": 1200 },
+                    "colour": { "type": "string", "enum": ["colour", "grey", "bw"] },
+                    "duplex": { "type": "boolean" },
+                }),
+                &["doc", "at"],
+            )),
         t("page_extract", "Extract pages", "Copy pages into a new PDF (links, bookmarks, fields and layers that belong to them come along). separate: true writes each page as its own file into out_dir; delete: true removes the pages from this document afterwards (undoable).")
             .cmd("page.extract")
             .with(schema(

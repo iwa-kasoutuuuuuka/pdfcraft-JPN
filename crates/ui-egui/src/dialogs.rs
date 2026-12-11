@@ -485,6 +485,17 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             req.close = crate::folder_search_ui::body(ui, app, &t);
             return false;
         }
+        Dialog::Scanner => {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                req.close = crate::scanner_ui::body(ui, app, &t);
+            }
+            #[cfg(target_arch = "wasm32")]
+            {
+                req.close = true;
+            }
+            return false;
+        }
         Dialog::EnhanceScan => {
             let (go, cancel) = crate::scan_clean_ui::body(ui, app, &t);
             req.scan_clean_now = go;

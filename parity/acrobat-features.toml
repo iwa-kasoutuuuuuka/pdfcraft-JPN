@@ -2815,11 +2815,11 @@ title = "Insert pages from a scanner"
 area = "D"
 tier = "P2"
 milestone = "M14"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["page.insert_scanner"]
+tools = ["page_insert_scan"]
+evidence = ["crates/automation/tests/it/scanner.rs::scanned_pages_are_inserted_and_undo_removes_them", "crates/automation/tests/it/scanner.rs::bad_arguments_never_reach_the_scanner"]
+notes = "pdfcraft-JPN. Windows only, through Windows.Devices.Scanners (WIA) in the windows crate's safe projection (crates/engine/src/scanner/winrt.rs). Organize ▸ Insert pages from scanner: the same dialog as Create ▸ Scanner; the scanned pages go after the selection as one undo step. Tested with a fake scanner only; not yet tried with a real scanner. Missing: preview, scan region, scanning more pages into the same insert, TWAIN, macOS and Linux."
 
 [[feature]]
 id = "organize.insert-from-web"
@@ -7040,11 +7040,11 @@ title = "Scan from TWAIN/WIA/ICA/SANE scanners"
 area = "I"
 tier = "P2"
 milestone = "M14"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["create.scanner"]
+tools = ["scanner_list", "scan_create"]
+evidence = ["crates/engine/src/scanner/tests.rs::a_scan_becomes_a_pdf_with_one_page_per_image_at_the_scan_resolution", "crates/engine/src/scanner/tests.rs::cancelling_discards_the_pages_and_the_folder", "crates/engine/src/scanner/tests.rs::files_outside_the_scan_folder_are_not_read", "crates/automation/tests/it/scanner.rs::a_scan_becomes_a_new_document_one_page_per_image", "crates/automation/tests/it/scanner.rs::scanning_is_off_until_the_host_allows_it"]
+notes = "pdfcraft-JPN. WIA on Windows only, through Windows.Devices.Scanners in the windows crate's safe projection (no unsafe, no TWAIN). Create ▸ Scanner lists the scanners on opening (it never feeds paper) and scans only when Scan is pressed: scanner, source (automatic, flatbed, feeder), 150 to 600 dpi, colour, greyscale or black and white, both sides on a duplex feeder; runs off the interface thread with the page count and Stop. Pages are scanned into a private temporary folder that is removed afterwards, read back bounded (500 pages, 256 MB a page, 2 GB a scan) and made one page per image at the scan's resolution. The automation tools scan only when pdfcraft-cli runs with --scanner. Tested with a fake scanner; listing was checked on a Windows 11 machine with no scanner attached; not yet tried with a real scanner. Missing: preview and scan region, scan presets, TWAIN, ICA (macOS) and SANE (Linux)."
 
 [[feature]]
 id = "ocr.scan-presets"

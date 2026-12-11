@@ -24,6 +24,8 @@ pub(super) mod optimize_ui;
 pub(super) mod print_ui;
 pub(super) mod redact_folder_ui;
 pub(super) mod scan_clean_ui;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod scanner_ui;
 pub(super) mod source_prompt;
 pub(super) mod table_csv_ui;
 pub(super) mod table_xlsx_ui;

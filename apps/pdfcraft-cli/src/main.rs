@@ -35,9 +35,11 @@ use pdfcraft_render::{PageRenderer, RenderConfig, RenderRequest, RequestKind, in
 macro_rules! mcp_usage {
     () => {
         "\
-pdfcraft-cli mcp    [--root DIR] [--compact] [--gpu] [--automation-read-root DIR] [--automation-write-root DIR]
+pdfcraft-cli mcp    [--root DIR] [--compact] [--gpu] [--scanner] [--automation-read-root DIR] [--automation-write-root DIR]
                                                            MCP server on stdin/stdout (opt-in)
                                                            --gpu runs PP-OCRv5 on this machine's GPU (the CPU is the fallback)
+                                                           --scanner lets scan_create and page_insert_scan start this computer's
+                                                           scanners (Windows); without it they refuse
                                                            --compact lists a core set of tools plus tool_search and tool_call
                                                            --automation-read-root / --automation-write-root confine the files the
                                                            agent's tools read (open, combine, import, fonts, certificates…) and
@@ -97,8 +99,8 @@ pdfcraft-cli models [fetch] [--dir DIR]                  the optional PP-OCRv5 O
                                                           come from and whether they are installed. Only `fetch`
                                                           connects to the network; no tool or MCP call ever does
 pdfcraft-cli tools                                       automation tools and their JSON Schemas
-pdfcraft-cli run    <tool> [key=value …] [--root DIR] [--out image.png] [--gpu]
-pdfcraft-cli run    --script steps.json [--root DIR] [--report] [--gpu]
+pdfcraft-cli run    <tool> [key=value …] [--root DIR] [--out image.png] [--gpu] [--scanner]
+pdfcraft-cli run    --script steps.json [--root DIR] [--report] [--gpu] [--scanner]
                       [{\"tool\": \"doc_open\", \"args\": {…}}, …]; --report prints one JSON document for the run
 ",
     mcp_usage!(),

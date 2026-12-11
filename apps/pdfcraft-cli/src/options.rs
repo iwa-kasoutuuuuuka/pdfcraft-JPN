@@ -118,6 +118,7 @@ pub(crate) const RUN_OPTIONS: &[OptionSpec] = &[
     OptionSpec { name: "--out", takes_value: true },
     OptionSpec { name: "--report", takes_value: false },
     OptionSpec { name: "--gpu", takes_value: false },
+    OptionSpec { name: "--scanner", takes_value: false },
 ];
 
 pub(crate) const MODELS_OPTIONS: &[OptionSpec] = &[OptionSpec { name: "--dir", takes_value: true }];
@@ -129,6 +130,7 @@ pub(crate) const MCP_OPTIONS: &[OptionSpec] = &[
     OptionSpec { name: "--root", takes_value: true },
     OptionSpec { name: "--compact", takes_value: false },
     OptionSpec { name: "--gpu", takes_value: false },
+    OptionSpec { name: "--scanner", takes_value: false },
 ];
 
 /// The arguments that are not options or their values. Which tokens are values is the spec's

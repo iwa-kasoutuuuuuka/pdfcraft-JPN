@@ -28,6 +28,7 @@ mod redact_after_stray_q_form;
 mod redact_folder;
 mod redact_text_after_q;
 mod render_warnings;
+mod scanner;
 mod seal;
 mod table_csv;
 mod table_xlsx;

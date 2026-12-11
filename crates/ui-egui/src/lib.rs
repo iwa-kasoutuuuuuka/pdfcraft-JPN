@@ -216,6 +216,8 @@ use workflows::optimize_ui;
 use workflows::print_ui;
 use workflows::redact_folder_ui;
 use workflows::scan_clean_ui;
+#[cfg(not(target_arch = "wasm32"))]
+use workflows::scanner_ui;
 use workflows::table_csv_ui;
 use workflows::table_xlsx_ui;
 use workflows::vertical_ui;
@@ -630,6 +632,9 @@ pub struct PdfCraftApp {
     pub redact_folder: redact_folder_ui::RedactFolderState,
     /// Edit: Search a folder: the dialog's choices, the running search and its last results.
     pub folder_search: folder_search_ui::FolderSearchState,
+    /// Create ▸ Scanner and Insert pages from scanner: the scanners, the choices and the scan.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub scanner: scanner_ui::ScanState,
     pub ocr_batch: Option<std::sync::Arc<std::sync::Mutex<ocr_ui::BatchProgress>>>,
     /// The web build's files being read in Web Workers (progress in `ocr_batch`).
     #[cfg(target_arch = "wasm32")]

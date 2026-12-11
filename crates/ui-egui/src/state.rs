@@ -195,6 +195,8 @@ pub enum Dialog {
     RedactFolder,
     /// Edit ▸ Search a folder.
     SearchFolder,
+    /// Create ▸ Scanner, Insert pages from scanner.
+    Scanner,
     /// The JavaScript console (⌘J).
     JsConsole,
     /// Document JavaScripts.

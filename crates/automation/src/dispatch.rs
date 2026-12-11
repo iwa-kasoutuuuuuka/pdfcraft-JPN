@@ -156,6 +156,9 @@ impl Automation {
             }
             "page_insert_blank" => self.insert_blank(&a)?,
             "page_insert_file" => self.insert_file(&a)?,
+            "scanner_list" => self.scanner_list()?,
+            "scan_create" => self.scan_create(&a)?,
+            "page_insert_scan" => self.page_insert_scan(&a)?,
             "page_extract" => self.page_extract(&a)?,
             "doc_combine" => self.doc_combine(&a)?,
             "doc_create_multiple" => self.doc_create_multiple(&a)?,
