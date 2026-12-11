@@ -5916,11 +5916,11 @@ title = "Search and redact across a folder"
 area = "G"
 tier = "P2"
 milestone = "M13"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["redact.folder"]
+tools = ["redact_folder_scan", "redact_folder_apply"]
+evidence = ["crates/automation/tests/it/redact_folder.rs::redact_folder_scans_reports_and_redacts_only_confirmed_hits_into_copies", "crates/engine/src/redact_folder/tests.rs::confirmed_hits_are_redacted_into_checked_copies_and_the_originals_stay", "crates/engine/src/redact_folder/tests.rs::the_csv_report_is_safe_for_a_spreadsheet_and_masks_by_default", "crates/ui-egui/tests/it/redact_folder.rs::redact_a_folder_scans_then_redacts_only_the_checked_hit_into_a_copy"]
+notes = "Protect > Redact a folder (PdfCraft-JPN). Searches only for personal information as written in Japan (the categories of redact_find_pii), not for any text or pattern as Acrobat's multi-file search and redact does. Stage 1 reports the hits (masked by default; CSV with BOM, CRLF, formulas defused) and changes nothing; stage 2 redacts only the hits the person checked into copies in another folder, never touching the originals or replacing a file, and writes a copy only after it reopens, passes the redaction audit with no finding, holds the removed text in no bookmark, attachment, comment or metadata, and no longer shows the values; otherwise the file is reported as failed. Text in images and text OCR misread is not detected, which the dialog and the report say. Discovery limits are OCR a folder's (1000 PDFs, 256 MiB per file, 4 GiB in all); hit ids carry a hash of the file, so a file changed after the scan is refused."
 
 [[feature]]
 id = "protect.redaction-properties"

@@ -35,6 +35,7 @@ mod ocr_export;
 mod printing;
 mod reading;
 mod redact;
+mod redact_folder;
 mod seal;
 mod signing;
 mod table_csv;

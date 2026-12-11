@@ -85,7 +85,7 @@ fn is_digit(c: Option<&char>) -> bool {
 
 /// A dash of any kind (hyphen, non-breaking hyphen, en and em dash, minus sign, horizontal bar,
 /// and the long-vowel mark that is often typed for one in a phone number) as a hyphen-minus.
-fn dash(c: char) -> char {
+pub(crate) fn dash(c: char) -> char {
     if matches!(c, '\u{2010}'..='\u{2015}' | '\u{2212}' | '\u{30FC}' | '\u{FF0D}' | '\u{FE63}') { '-' } else { c }
 }
 

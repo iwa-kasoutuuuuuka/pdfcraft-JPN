@@ -74,6 +74,7 @@ mod reading_colors;
 mod recent_files;
 mod recovery;
 mod redact;
+mod redact_folder;
 mod reload;
 mod scan_clean;
 mod script_noop;

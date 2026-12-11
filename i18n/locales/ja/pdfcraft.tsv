@@ -4800,3 +4800,60 @@ calendar weekday	We	水
 	PP-OCRv5 is ready to use	PP-OCRv5 を使えるようになりました
 	The download was cancelled; nothing was saved	ダウンロードを中止しました。何も保存していません
 	The PP-OCRv5 models were not installed: {why}	PP-OCRv5 のモデルをインストールできませんでした: {why}
+	Redact a folder	フォルダーを一括墨消し
+	Redact a folder…	フォルダーを一括墨消し…
+	Redact a Folder	フォルダーを一括墨消し
+	Finds personal information in every PDF of a folder and lists it. Nothing is changed: the items you check are redacted into copies in another folder, and each copy is verified.	フォルダー内のすべての PDF から個人情報を探して一覧にします。元のファイルは変更しません。チェックした項目だけを別のフォルダーのコピーで墨消しし、コピーごとに検証します。
+	Only text the PDF already holds is searched. Text inside images, and text that OCR misread, is not detected: check those pages yourself.	検索するのは PDF に含まれている文字だけです。画像の中の文字や、OCR が読み違えた文字は検出できません。該当するページはご自身で確認してください。
+	The values are masked: only their last two characters are shown.	値は伏せ字にしています（末尾の 2 文字だけを表示）。
+	Id	ID
+	Remarks	備考
+	No text on these pages (scanned images?): personal information on them is not detected. Run OCR a folder first.	これらのページには文字がありません（スキャン画像の可能性があります）。個人情報は検出できません。先に「フォルダーを一括 OCR」を実行してください。
+	The text of these pages was too large to read whole: a hit may be missing.	これらのページは文字が多すぎて全体を読み取れませんでした。検出漏れがある可能性があります。
+	Could not be read	読み取れませんでした
+	The scan was stopped: later files were not searched.	検索を中止しました。以降のファイルは検索していません。
+	The report reached its limit of hits: later files were not searched.	検出件数が上限に達したため、以降のファイルは検索していません。
+	{hits} items found in {files} files; {skipped} skipped, {failed} could not be read	{files} 件のファイルで {hits} 件を検出しました（スキップ {skipped} 件、読み取れなかったもの {failed} 件）
+	; {n} pages without text were not searched	。文字のない {n} ページは検索していません
+	{ok} redacted copies written and verified, {skipped} skipped, {failed} not redacted	墨消ししたコピーを {ok} 件作成して検証しました（スキップ {skipped} 件、墨消しできなかったもの {failed} 件）
+	Look for	探す項目
+	Show the values	値を表示
+	Check all	すべてチェック
+	Uncheck all	すべてのチェックを外す
+	{n} pages have no text and were not searched (scanned images?). Run OCR a folder first.	{n} ページは文字がないため検索していません（スキャン画像の可能性があります）。先に「フォルダーを一括 OCR」を実行してください。
+	Save report (CSV)…	報告を保存（CSV）…
+	Include the values in the report (masked otherwise)	報告に値をそのまま含める（オフのときは伏せ字）
+	Save the redacted copies in	墨消ししたコピーの保存先
+	The originals are never changed, and a file already in that folder is never replaced.	元のファイルは変更しません。保存先にすでにあるファイルも置き換えません。
+	Redact {n} checked items into copies	チェックした {n} 件をコピーで墨消し
+	Choose a folder for the redacted copies	墨消ししたコピーの保存先フォルダーを選択
+	personal-information-report	個人情報の検出報告
+	Redacted and verified	墨消し・検証済み
+	{n} items, saved as {name}	{n} 件、{name} に保存
+	Not redacted	墨消しできませんでした
+	Back to the list	一覧に戻る
+	Could not start the search	検索を開始できませんでした
+	Saved the report as {name}	報告を {name} に保存しました
+	choose at least one kind of personal information	個人情報の種類を 1 つ以上選んでください
+	not searched: the report reached its limit of hits; choose a smaller folder	検索していません: 検出件数が上限に達しました。もっと小さいフォルダーを選んでください
+	stopped before it was finished	最後まで処理する前に停止しました
+	the file is larger than one file may be	ファイルが 1 ファイルあたりの上限より大きいです
+	the file name is not valid text	ファイル名を文字として読めません
+	no hits were confirmed, so nothing was redacted	確認した項目がないため、何も墨消ししていません
+	choose another folder for the redacted copies: the originals are never changed	墨消ししたコピーには別のフォルダーを選んでください（元のファイルは変更しません）
+	the path goes through a link, which is not followed	パスの途中にリンクがあります。リンクはたどりません
+	the file is no longer there	ファイルが見つかりません
+	the copy would replace the original	コピーが元のファイルを置き換えてしまいます
+	a file of that name is already in the output folder; it was left alone	保存先に同じ名前のファイルがあるため、そのままにしました
+	the file changed after the scan; scan the folder again	検索のあとでファイルが変更されています。もう一度フォルダーを検索してください
+	the document does not allow changes	この文書は変更が許可されていません
+	a confirmed hit is not on its page any more; scan the folder again	確認した項目がページに見つかりません。もう一度フォルダーを検索してください
+	a confirmed hit has no place on the page to redact	確認した項目のページ上の位置がわかりません
+	not verified: the removed text may still be held in bookmarks, attachments, comments or metadata; redact this file in the app	未検証: 削除した文字がしおり・添付ファイル・注釈・メタデータに残っている可能性があります。このファイルはアプリで墨消ししてください
+	not verified: the redacted copy does not open	未検証: 墨消ししたコピーを開けません
+	not verified: the redacted copy has a different number of pages	未検証: 墨消ししたコピーのページ数が元と違います
+	not verified: redaction marks were left unapplied	未検証: 適用されていない墨消しマークが残っています
+	not verified: the redaction audit could not read the copy	未検証: 墨消しの検査でコピーを読み取れませんでした
+	not verified: the redaction audit found text that can still be read under a cover or a mark	未検証: 墨消しの検査で、覆いやマークの下にまだ読める文字が見つかりました
+	not verified: text that was to be removed can still be read	未検証: 削除するはずの文字がまだ読めます
+	the copy on the disk differs from the checked one, so it was removed	ディスク上のコピーが検証したものと異なるため、削除しました

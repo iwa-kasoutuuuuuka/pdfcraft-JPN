@@ -1732,6 +1732,30 @@ pub fn tools() -> Vec<ToolDef> {
                 }),
                 &["folder"],
             )),
+        t("redact_folder_scan", "Find personal information in a folder", "Stage 1 of Redact a folder: find personal information as written in Japan (the categories of redact_find_pii; default my-number, phone, postal-code, email) in every PDF of folder, without changing anything. recursive also takes subfolders (links are never followed); at most 1000 PDFs, 256 MiB per file and 4 GiB in all, refused before anything is read. Returns per file its hits (id, page, category, text) and the pages without any text; password-protected and damaged files are reported as skipped or failed. The text is masked (only its last two characters shown) unless show_values is true. report writes the same as a CSV for a spreadsheet (UTF-8 with BOM, CRLF, formulas defused; it must not exist yet). Only text the PDF holds is searched: text in images and text OCR misread is not detected (not_detected says so). Pass the ids the person confirmed to redact_folder_apply.")
+            .cmd("redact.folder")
+            .with(schema(
+                json!({
+                    "folder": { "type": "string" },
+                    "recursive": { "type": "boolean", "description": "Also take the PDFs of subfolders (default false)." },
+                    "categories": { "type": "array", "items": { "type": "string", "enum": ["my-number", "phone", "postal-code", "email", "address"] }, "minItems": 1 },
+                    "max_files": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Refuse a folder with more PDFs than this (default and most: 1000)." },
+                    "show_values": { "type": "boolean", "description": "Return and write the values as found instead of masked (default false)." },
+                    "report": { "type": "string", "description": "A new .csv file to write the report to." },
+                }),
+                &["folder"],
+            )),
+        t("redact_folder_apply", "Redact confirmed personal information into copies", "Stage 2 of Redact a folder: redact only the hits whose ids (from redact_folder_scan, as the person confirmed them) are listed in hits, into copies under output_dir with the same names and subfolders. The originals are never changed, and a copy never replaces a file that exists (that file is reported as skipped). Every copy is checked before it is written: it must reopen with the same pages and no marks left, pass the redaction audit (doc_audit_redactions) with no finding, hold the removed text in no bookmark, attachment, comment or metadata, and no longer show the confirmed values; a copy that fails is not written and the file is reported as failed with the reason. A file changed since the scan is refused. Pass the same folder (and recursive) as the scan. Text in images and text OCR misread was never found, so it is not redacted.")
+            .cmd("redact.folder")
+            .with(schema(
+                json!({
+                    "folder": { "type": "string" },
+                    "recursive": { "type": "boolean" },
+                    "output_dir": { "type": "string", "description": "Where the redacted copies go; not the folder itself." },
+                    "hits": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Ids of the confirmed hits." },
+                }),
+                &["folder", "output_dir", "hits"],
+            )),
         t("ocr_status", "OCR status", "Whether text recognition is available, where it looks for models (release packages include them; a source build fetches them with `cargo xtask models`; PDFCRAFT_MODELS overrides), its languages, and the engines: ocrs (built in, models), tesseract (an installed program, with its path) and windows (the Windows built-in OCR, on Windows). The japanese entry says whether tesseract's jpn and jpn_vert language data are installed (language ja reads horizontal and, with jpn_vert, vertical text; ja-vert reads vertical-only pages) and where to get them.")
             .ro()
             .cmd("ocr.recognize")

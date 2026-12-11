@@ -49,6 +49,7 @@ pub mod pii_ja;
 pub mod print_raster;
 pub mod printcheck;
 mod protection;
+pub mod redact_folder;
 mod rich_copy;
 pub mod scan_clean;
 mod scan_colours;
