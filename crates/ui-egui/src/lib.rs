@@ -202,6 +202,7 @@ use workflows::compare_ui;
 use workflows::create_ui;
 use workflows::export_ui;
 use workflows::files;
+use workflows::folder_search_ui;
 use workflows::js_ui;
 use workflows::ocr_export_ui;
 use workflows::ocr_folder_ui;
@@ -627,6 +628,8 @@ pub struct PdfCraftApp {
     pub ocr_folder: ocr_folder_ui::OcrFolderState,
     /// Protect ▸ Redact a folder: the scan, the confirmed hits and the redaction run.
     pub redact_folder: redact_folder_ui::RedactFolderState,
+    /// Edit: Search a folder: the dialog's choices, the running search and its last results.
+    pub folder_search: folder_search_ui::FolderSearchState,
     pub ocr_batch: Option<std::sync::Arc<std::sync::Mutex<ocr_ui::BatchProgress>>>,
     /// The web build's files being read in Web Workers (progress in `ocr_batch`).
     #[cfg(target_arch = "wasm32")]

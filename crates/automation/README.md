@@ -395,3 +395,10 @@ with an empty `suffix` plus `overwrite`; an existing result is left alone (repor
 skipped with the reason; a corrupt file fails alone. A run takes at most 1000 PDFs, 256 MiB per file
 and 4 GiB in all, and refuses a larger folder before reading anything. Both tools honour `--root`
 and the automation read/write roots.
+
+`folder_search {folder, query, recursive?, case_sensitive?, whole_words?, ignore_variants?, max_results?}`
+lists every match in the PDFs of a folder (read only): file, 1-based page, the matched text and up
+to 120 characters of context on each side. Japanese notation variants are ignored unless
+`ignore_variants: false`. Damaged files fail alone, password-protected ones are skipped, and scans
+without text are counted as `no_text`. Results stop at `max_results` (default 1000, at most 10000;
+`truncated` says so); the folder limits are `ocr_folder`'s.

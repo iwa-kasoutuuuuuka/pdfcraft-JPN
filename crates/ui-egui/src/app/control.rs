@@ -129,6 +129,7 @@ impl PdfCraftApp {
                     "blank-pages" => Some(Dialog::BlankPages),
                     "ocr-folder" => Some(Dialog::OcrFolder),
                     "redact-folder" => Some(Dialog::RedactFolder),
+                    "search-folder" => Some(Dialog::SearchFolder),
                     "js-console" => Some(Dialog::JsConsole),
                     "document-js" => Some(Dialog::DocumentJs),
                     "preferences" => Some(Dialog::Preferences),

@@ -193,6 +193,8 @@ pub enum Dialog {
     OcrFolder,
     /// Protect ▸ Redact a folder (personal information, report then confirmed copies).
     RedactFolder,
+    /// Edit ▸ Search a folder.
+    SearchFolder,
     /// The JavaScript console (⌘J).
     JsConsole,
     /// Document JavaScripts.

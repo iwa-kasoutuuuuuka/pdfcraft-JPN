@@ -55,6 +55,56 @@ impl PdfCraftApp {
         }
     }
 
+    /// A result of Edit ▸ Search a folder: show page `page` (0-based) of the file at `path`, in
+    /// its tab when it is open already, else opened (in the background once the app runs, like a
+    /// linked PDF, and at that page when it arrives).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn open_folder_search_hit(&mut self, path: &std::path::Path, page: usize) {
+        let path = path.to_string_lossy().into_owned();
+        if let Some(i) = self.tab_showing(&path) {
+            self.active = Some(i);
+            if let Some(view) = self.views.get_mut(i) {
+                view.go_to_page(page);
+            }
+            return;
+        }
+        if self.ctx.is_none() || self.run_inline {
+            let before = self.views.len();
+            if matches!(self.open_path(&path), OpenOutcome::Opened)
+                && self.views.len() > before
+                && let Some(view) = self.views.last_mut()
+            {
+                view.go_to_page(page);
+            }
+            return;
+        }
+        if self.pending_opens.iter().any(|p| p.path.as_deref() == Some(path.as_str())) {
+            return;
+        }
+        let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.clone());
+        let stamp = file_watch::Stamp::at(&path);
+        self.startup_superseded = true;
+        let result = self.schedule_open(OpenRequest {
+            name: name.clone(),
+            path: Some(path.clone()),
+            stamp,
+            input: open_worker::Input::Path(std::path::PathBuf::from(path)),
+            password: None,
+            activate: true,
+            after_open: Some(pdfcraft_render::RemoteDestination::Page { page, view: pdfcraft_render::DestView::Top }),
+            recovered: None,
+            then: None,
+        });
+        if let Err(error) = result {
+            self.notify_fmt("Couldn't open {name}: {e}", &[("name", &name), ("e", &error)]);
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn open_folder_search_hit(&mut self, _path: &std::path::Path, _page: usize) {
+        self.notify_tr("Searching a folder needs the desktop app");
+    }
+
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn open_remote_link(&mut self, _source: DocId, _file: String, _destination: pdfcraft_render::RemoteDestination) {
         self.notify_tr("Local cross-PDF links require the desktop app");

@@ -1487,11 +1487,11 @@ title = "Search all PDFs in a folder"
 area = "B"
 tier = "P1"
 milestone = "M12"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["edit.search_folder"]
+tools = ["folder_search"]
+evidence = ["crates/engine/src/folder_search/tests.rs::japanese_variants_match_across_files_when_asked", "crates/engine/src/folder_search/tests.rs::damaged_locked_and_scanned_files_are_reported_and_the_rest_searched", "crates/engine/src/folder_search/tests.rs::results_stop_at_the_limit_and_a_stop_ends_the_search", "crates/automation/tests/it/folder_search.rs::folder_search_finds_japanese_variants_across_files_and_reports_the_rest", "crates/ui-egui/tests/it/folder_search.rs::search_a_folder_lists_matches_and_a_click_opens_the_page"]
+notes = "PdfCraft-JPN. Edit ▸ Search a folder (also from the Search panel) and folder_search: every match in the page text of the PDFs of a folder, subfolders optional, with file, page and the text around it; a click opens the file at that page. Matching is the find bar's, with Japanese notation variants (width, hiragana/katakana, old/new kanji) ignored by default. Runs on a worker with progress and Stop, reads the files only; damaged files fail alone, password-protected ones are skipped, scans with no text are counted with a pointer to OCR a folder. Bounded: 1000 PDFs, 4 GiB in all, 256 MiB a file, 10000 results. Not yet: Acrobat's other search scopes (an index, a PDF portfolio, bookmarks, comments), boolean/proximity search, or searching password-protected files after asking for the password; the found text is not highlighted in the opened file."
 
 [[feature]]
 id = "view.search-boolean"

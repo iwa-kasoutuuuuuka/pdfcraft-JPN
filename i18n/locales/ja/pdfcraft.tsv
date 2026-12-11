@@ -2732,8 +2732,8 @@ animation effects	On	オン
 	Scroll tabs left	タブを左にスクロール
 	Scroll tabs right	タブを右にスクロール
 	Scroll the page	ページをスクロール
-	Search a folder	Search a folder
-	Search a folder…	Search a folder…
+	Search a folder	フォルダー内を検索
+	Search a folder…	フォルダー内を検索…
 	Search comments	注釈を検索
 	Search complete.	検索が完了しました。
 	Search panel	検索パネル
@@ -2742,7 +2742,7 @@ animation effects	On	オン
 	Search tools…	ツールを検索…
 	Searchable Image	検索可能な画像
 	Searchable Image (Exact)	検索可能な画像（元の画像を保持）
-	Searching a folder needs the desktop app	Searching a folder needs the desktop app
+	Searching a folder needs the desktop app	フォルダー内の検索にはデスクトップアプリが必要です
 	Searching…	検索中…
 	Searching… {s} of {p} pages	検索中… {p} ページ中 {s} ページ
 	Searching… {s}/{p}	検索中… {s}/{p}
@@ -4690,6 +4690,25 @@ calendar weekday	We	水
 	Without this, a result that already exists is left alone and the file is reported as skipped	オフのときは、すでにある結果には手を付けず、そのファイルをスキップとして報告します
 	Password-protected and damaged files are skipped or reported; the rest are still done.	パスワード付きのファイルはスキップ、壊れたファイルは失敗として報告し、残りは処理を続けます。
 	Choose the folder of PDF files	PDF ファイルのフォルダーを選択
+	Search a Folder	フォルダー内を検索
+	Finds a word or phrase in every PDF of a folder. The files are only read, never changed.	フォルダー内のすべての PDF から単語や語句を探します。ファイルは読み取るだけで、変更しません。
+	File {d} of {t} · matches so far: {n}	{t} 件中 {d} 件目 · ここまでの一致: {n} 件
+	The search continues in the background	検索はバックグラウンドで続きます
+	Matches: {n} · files with matches: {f} · files searched: {s}	一致: {n} 件 · 一致したファイル: {f} 件 · 検索したファイル: {s} 件
+	; only the first results are listed	。上限に達したため、先頭の結果だけを表示しています
+	Password-protected and damaged files are listed and skipped. Scans without a text layer can't be searched until OCR a folder makes them searchable.	パスワード付きのファイルと壊れたファイルは、一覧に示して飛ばします。テキストのないスキャンは、「フォルダーを一括 OCR」で検索可能にするまで検索できません。
+	Files with no text (scans): {n}. Scan & OCR ▸ OCR a folder makes them searchable.	テキストのないファイル（スキャン）: {n} 件。「スキャンと OCR → フォルダーを一括 OCR」で検索可能になります。
+	Files that could not be searched: {n} (listed below)	検索できなかったファイル: {n} 件（下に一覧）
+	p. {page}	{page} ページ
+	Open this page	このページを開く
+	Files not searched	検索しなかったファイル
+	No text	テキストなし
+	Could not be read	読み取れません
+	New search	新しい検索
+	A folder search is already running	フォルダー内の検索はすでに実行中です
+	Could not start the folder search	フォルダー内の検索を開始できませんでした
+	Search all PDFs in a folder…	フォルダー内のすべての PDF を検索…
+	Edit ▸ Search a folder	編集 → フォルダー内を検索
 	Seal	印鑑
 	Seals	印鑑
 	An electronic seal with your name, or a date stamp. Click on the page to place it.	お名前の電子印鑑、または日付印です。ページをクリックして押します。
