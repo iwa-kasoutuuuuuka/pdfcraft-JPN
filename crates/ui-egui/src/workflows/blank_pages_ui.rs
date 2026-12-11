@@ -8,7 +8,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use egui::{Align, Layout};
 use pdfcraft_engine::page_separators::{self, FindSettings, PageFinding};
 use pdfcraft_engine::{DocId, Edit, EditError};
 
@@ -177,7 +176,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
         s.range.ui(ui, count);
         ui.add_space(6.0);
         let pages = s.range.pages(count);
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        widgets::button_row(ui, |ui| {
             if ui.add_enabled_ui(!pages.is_empty(), |ui| widgets::pill_button(ui, tl!("Find"), true)).inner.clicked() {
                 app.start_find_pages(pages.clone());
             }
@@ -204,7 +203,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
     ui.separator();
     sheet_section(ui, app, t);
     ui.add_space(8.0);
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    widgets::button_row(ui, |ui| {
         if widgets::pill_button(ui, tl!("Close"), false).clicked() {
             close = true;
         }
@@ -231,7 +230,7 @@ fn running(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> Option<bool>
     }
     ui.add_space(8.0);
     let mut close = false;
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    widgets::button_row(ui, |ui| {
         if widgets::pill_button(ui, tl!("Stop"), false).clicked()
             && let Ok(mut p) = progress.lock()
         {
@@ -337,7 +336,7 @@ fn results(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     let checked = found.checked_pages();
     let mode = found.mode;
     let mut close = false;
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    widgets::button_row(ui, |ui| {
         if ui.add_enabled_ui(!checked.is_empty(), |ui| widgets::pill_button(ui, tl!("Split at checked pages…"), mode == FindMode::Qr)).inner.clicked()
         {
             app.split_at_checked();

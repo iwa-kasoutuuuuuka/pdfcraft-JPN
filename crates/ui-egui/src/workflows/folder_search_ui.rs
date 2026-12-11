@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use egui::text::LayoutJob;
-use egui::{Align, Color32, FontId, Layout, TextFormat};
+use egui::{Color32, FontId, TextFormat};
 use pdfcraft_engine::folder_search::{FileStatus, SearchOptions, SearchReport};
 
 use crate::theme::{self, Tokens};
@@ -105,7 +105,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
             ui.label(egui::RichText::new(current).small().color(t.text_muted));
             ui.add_space(8.0);
             let mut close = false;
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            widgets::button_row(ui, |ui| {
                 if widgets::pill_button(ui, tl!("Stop"), false).clicked()
                     && let Ok(mut r) = run.lock()
                 {
@@ -167,7 +167,7 @@ fn options(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     );
     ui.add_space(8.0);
     let ready = s.folder.is_some() && !s.query.trim().is_empty();
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    widgets::button_row(ui, |ui| {
         if ui.add_enabled_ui(ready, |ui| widgets::pill_button(ui, tl!("Search"), true)).inner.clicked() {
             start = true;
         }
@@ -273,7 +273,7 @@ fn results(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, report: Result<
     }
     ui.add_space(8.0);
     let mut close = false;
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    widgets::button_row(ui, |ui| {
         if widgets::pill_button(ui, tl!("Close"), true).clicked() {
             close = true;
         }

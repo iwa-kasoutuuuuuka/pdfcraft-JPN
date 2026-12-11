@@ -8,7 +8,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use egui::{Align, Layout};
 use pdfcraft_engine::DocId;
 use pdfcraft_engine::scanner::{ScanColour, ScanControl, ScanError, ScanRequest, ScanSource, ScannerBackend, ScannerInfo};
 
@@ -116,7 +115,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
     if app.scanner.backend.is_none() {
         ui.label(tl!("Scanning needs Windows (WIA) in this version."));
         ui.add_space(8.0);
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        widgets::button_row(ui, |ui| {
             if widgets::pill_button(ui, tl!("Close"), true).clicked() {
                 close = true;
             }
@@ -139,7 +138,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
                 ui.label(text);
             });
             ui.add_space(8.0);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            widgets::button_row(ui, |ui| {
                 if widgets::pill_button(ui, tl!("Stop scanning"), false).clicked() {
                     run.control.cancel();
                 }
@@ -163,7 +162,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
         });
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
         ui.add_space(8.0);
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        widgets::button_row(ui, |ui| {
             if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
                 close = true;
             }
@@ -246,7 +245,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
     }
     ui.add_space(8.0);
     let ready = s.selected().is_some();
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    widgets::button_row(ui, |ui| {
         if ui.add_enabled_ui(ready, |ui| widgets::pill_button(ui, tl!("Scan"), true)).inner.clicked() {
             start = true;
         }

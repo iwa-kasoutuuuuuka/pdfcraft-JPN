@@ -9,7 +9,6 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use egui::{Align, Layout};
 use pdfcraft_engine::redact_folder::{self, ApplyReport, ApplyStatus, CsvLabels, RedactFolderOptions, ScanReport, ScanStatus};
 use pdfcraft_engine::{PII_CATEGORIES, PII_DEFAULT_CATEGORIES, PiiCategory};
 
@@ -173,7 +172,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
             ui.label(egui::RichText::new(current).small().color(t.text_muted));
             ui.add_space(8.0);
             let mut close = false;
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            widgets::button_row(ui, |ui| {
                 if widgets::pill_button(ui, tl!("Stop"), false).clicked()
                     && let Ok(mut r) = run.lock()
                 {
@@ -229,7 +228,7 @@ fn options_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     );
     ui.add_space(8.0);
     let ready = s.folder.is_some() && s.categories.iter().any(|c| *c);
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    widgets::button_row(ui, |ui| {
         if ui.add_enabled_ui(ready, |ui| widgets::pill_button(ui, tl!("Find personal information"), true)).inner.clicked() {
             start = true;
         }
@@ -340,7 +339,7 @@ fn scan_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     ui.add_space(8.0);
     let checked = s.confirmed.len();
     let ready = checked > 0 && s.output_dir.is_some();
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    widgets::button_row(ui, |ui| {
         let label = crate::i18n::fmt(tl!("Redact {n} checked items into copies"), &[("n", &checked.to_string())]);
         if ui.add_enabled_ui(ready, |ui| widgets::pill_button(ui, label.as_str(), true)).inner.clicked() {
             redact = true;
@@ -399,7 +398,7 @@ fn applied_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     });
     ui.add_space(8.0);
     let mut close = false;
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    widgets::button_row(ui, |ui| {
         if widgets::pill_button(ui, tl!("Close"), true).clicked() {
             close = true;
         }

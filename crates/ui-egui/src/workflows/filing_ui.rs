@@ -8,7 +8,6 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use egui::{Align, Layout};
 use pdfcraft_engine::filing::{self, ApplyOptions, ApplyReport, ExtractOptions, FolderFields, Row, RowStatus};
 
 use crate::theme::{self, Tokens};
@@ -150,7 +149,7 @@ fn running(ui: &mut egui::Ui, run: &Arc<Mutex<FilingRun>>, t: &Tokens) -> Option
     ui.label(egui::RichText::new(current).small().color(t.text_muted));
     ui.add_space(8.0);
     let mut close = false;
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    widgets::button_row(ui, |ui| {
         if widgets::pill_button(ui, tl!("Stop"), false).clicked()
             && let Ok(mut r) = run.lock()
         {
@@ -233,7 +232,7 @@ fn choose(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     }
     ui.add_space(8.0);
     let ready = s.folder.is_some();
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    widgets::button_row(ui, |ui| {
         if ui.add_enabled_ui(ready, |ui| widgets::pill_button(ui, tl!("Read the files"), true)).inner.clicked() {
             start = true;
         }
@@ -335,7 +334,7 @@ fn review(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
         ui.label(egui::RichText::new(tl!("Fix the values shown in red, or untick their rows.")).small().color(t.text));
     }
     let ready = s.output_dir.is_some() && template_problem.is_none() && !bad && s.rows.iter().any(|r| r.include);
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    widgets::button_row(ui, |ui| {
         if ui.add_enabled_ui(ready, |ui| widgets::pill_button(ui, tl!("Copy under the new names"), true)).inner.clicked() {
             copy = true;
         }
@@ -392,7 +391,7 @@ fn summary(ui: &mut egui::Ui, app: &mut PdfCraftApp, report: &Result<ApplyReport
     }
     ui.add_space(8.0);
     let mut close = false;
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    widgets::button_row(ui, |ui| {
         if widgets::pill_button(ui, tl!("Close"), true).clicked() {
             close = true;
         }

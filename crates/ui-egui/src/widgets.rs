@@ -155,6 +155,13 @@ pub fn mode_tab_width(ui: &egui::Ui, label: &str) -> f32 {
     ui.fonts_mut(|f| f.layout_no_wrap(label.to_owned(), theme::semibold(13.5), t.text).size().x) + 22.0
 }
 
+/// A dialog's row of buttons, the primary one first, against the right edge. The row takes one
+/// line: a right-to-left layout placed straight in a dialog takes all the height left to it, and
+/// what comes after it is drawn below the window.
+pub fn button_row<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.horizontal(|ui| ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add).inner).inner
+}
+
 /// Rounded pill button; `primary` fills with the accent.
 pub fn pill_button(ui: &mut egui::Ui, label: &str, primary: bool) -> Response {
     pill_button_marked(ui, label, primary, false)

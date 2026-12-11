@@ -3,6 +3,7 @@
 //! leaves it out of the files.
 
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 use pdfcraft_ui_egui::{Dialog, PdfCraftApp};
 
 /// Three 200 x 300 pt pages: text, nothing, a page number only.
@@ -61,6 +62,12 @@ fn blank_pages_are_shown_then_deleted_or_split_at_only_when_asked() {
     // Only the empty page: the page with text and the page number alone are not blank.
     assert_eq!(found.candidates.iter().map(|f| f.page).collect::<Vec<_>>(), vec![1]);
     assert!(found.candidates[0].thumb.is_some());
+    // The dialog stays on the screen: a button row once took all the height left to it, pushing
+    // everything after it out of the window.
+    for label in ["Find", "Delete checked pages", "Create separator sheet", "Close"] {
+        let below = h.query_all_by_label(label).map(|n| n.rect().max.y).fold(0.0_f32, f32::max);
+        assert!(below > 0.0 && below <= 900.0, "{label} is drawn at y = {below}");
+    }
     // Finding changed nothing.
     assert_eq!(pages(&h), 3);
 
