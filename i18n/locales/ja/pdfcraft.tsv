@@ -4744,6 +4744,13 @@ calendar weekday	We	水
 	No tables were found on the chosen pages	選んだページに表が見つかりませんでした
 	Exported {n} tables as {files} CSV files to {path}	{n} 個の表を {files} 個の CSV ファイルとして {path} に書き出しました
 	Save the tables as	表の保存先
+	Export tables to Excel	表を Excel に書き出す
+	Export tables to Excel…	表を Excel に書き出す…
+	Export Tables to Excel	表を Excel に書き出す
+	Finds tables from where the text sits on the page and saves them in one Excel workbook (.xlsx), a sheet per table.	ページ上の文字の位置から表を見つけ、1 つの Excel ブック（.xlsx）に表ごとのシートとして保存します。
+	Convert numbers to numeric cells	数値を数値のセルにする
+	Off: every cell is text, so leading zeros such as 0123 stay. On: plain numbers such as 1,200 become numbers. Formulas are never written	オフ: すべてのセルを文字列にするので、0123 のような先頭の 0 が残ります。オン: 1,200 のような普通の数値を数値にします。数式は書き出しません
+	Exported {n} tables as sheets of {path}	{n} 個の表を {path} のシートとして書き出しました
 	Business stamps	ビジネス用スタンプ
 	Ready-made stamps such as 承認 or 至急. Click a word, then click on the page to place it.	承認や至急などの定型スタンプです。言葉をクリックしてから、ページをクリックして押します。
 	Rounded corners	角丸

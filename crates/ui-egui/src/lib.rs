@@ -214,6 +214,7 @@ use workflows::optimize_ui;
 use workflows::print_ui;
 use workflows::scan_clean_ui;
 use workflows::table_csv_ui;
+use workflows::table_xlsx_ui;
 use workflows::vertical_ui;
 use workflows::web_print;
 

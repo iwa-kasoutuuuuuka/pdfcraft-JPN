@@ -1706,6 +1706,29 @@ pub fn tools() -> Vec<ToolDef> {
                 }),
                 &["doc", "path"],
             )),
+        t("export_tables_xlsx", "Export tables to Excel", "Scan & OCR ▸ Export tables to Excel: find the tables on pages exactly as export_tables_csv does (drawn grids, else the gaps between words; horizontal text only) and write them to one Excel workbook (.xlsx) at path, one worksheet per table named p<page>_t<n>. Every cell is text by default (formatted as text, so leading zeros such as 0123 or 03-1234-5678 stay); numbers true writes a cell that is plainly a number (optional minus, digits optionally grouped by commas in threes, optional decimals, at most 15 significant digits, full-width digits too) as a number, and leaves anything else (007, dates, 1/2, currency marks) as text. No cell is ever a formula: a value starting with = is shown as written. Characters XML cannot hold are dropped. ocr_if_needed first reads the selected pages that have no text layer (language ja and engine auto unless you say otherwise; the open document is not changed). Nothing is written when no table is found (file is null and warnings says so). Returns file, tables (sheet, page, index, rows, columns, ruled), ocr_pages, empty_pages and warnings. Paths honour root. The document must allow copying.")
+            .cmd("ocr.export_tables_xlsx")
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "path": { "type": "string", "description": "The .xlsx file to write (atomically)." },
+                    "pages": pages("to look at (default: all)"),
+                    "numbers": { "type": "boolean", "description": "Write cells that are plainly numbers as numbers (default false: every cell is text)." },
+                    "use_rules": { "type": "boolean", "description": "Use ruled lines to find the cells of drawn grids (default true)." },
+                    "ocr_if_needed": { "type": "boolean", "description": "Read pages without a text layer first (default false)." },
+                    "language": { "type": "string", "enum": language_enum(), "description": "OCR language when ocr_if_needed (default ja)." },
+                    "engine": { "type": "string", "enum": ["auto", "ocrs", "tesseract", "windows", "ppocr"], "description": "OCR engine when ocr_if_needed (default auto)." },
+                    "strategy": { "type": "string", "enum": ["primary", "confidence", "rover"] },
+                    "dpi": { "type": "number", "minimum": 72, "maximum": 600 },
+                    "auto_rotate": { "type": "boolean" },
+                    "deskew": { "type": "boolean" },
+                    "denoise": { "type": "boolean" },
+                    "binarize": { "type": "boolean" },
+                    "auto_preprocess": { "type": "boolean" },
+                    "fix_japanese": { "type": "boolean" },
+                }),
+                &["doc", "path"],
+            )),
         t("ocr_folder", "OCR a folder", "Scan & OCR ▸ OCR a folder: make every PDF in folder searchable (an invisible text layer over the page images), one file at a time, language ja and engine auto unless you say otherwise. recursive also takes subfolders (links are never followed). Results go next to each source as <name>_ocr.pdf (suffix changes the _ocr; an empty suffix needs overwrite), or into output_dir under the same names and subfolders. A source is never replaced unless overwrite is true; without it a result that already exists is left alone and the file reported as skipped. Files that already have a text layer are skipped unless skip_with_text is false; password-protected files are skipped with the reason; a file that fails does not stop the run. Returns ok / skipped / failed / words counts and per file: status (ok, skipped, failed), output or reason. A run takes at most 1000 PDFs, 256 MiB per file and 4 GiB in all (larger folders are refused with an error before anything is read). Paths honour root. Needs the engines only for files that must be read (ocr_status).")
             .cmd("ocr.folder")
             .with(schema(

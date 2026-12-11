@@ -375,6 +375,11 @@ geometry, not spaces. `layout: "per_table"` (default) writes `<stem>_p<page>_t<n
 `path`; `"one_file"` writes every table to `path`, a blank line between tables. Nothing is written
 when no table is found.
 
+`export_tables_xlsx {doc, path, pages?, numbers?, use_rules?, ocr_if_needed?}` finds the tables the
+same way and writes them to one Excel workbook at `path`, a sheet per table named `p<page>_t<n>`.
+Cells are text by default (leading zeros stay); `numbers: true` turns cells that are plainly numbers
+(`1,200`, `-3.5`) into numbers. No cell is ever a formula. Nothing is written when no table is found.
+
 `ocr_folder {folder, recursive?, output_dir?, suffix?, skip_with_text?, overwrite?}` makes every PDF
 in a folder searchable, one file at a time (same OCR defaults). Results go beside the sources as
 `<name>_ocr.pdf`, or into `output_dir` under the same names and subfolders. A source is replaced only

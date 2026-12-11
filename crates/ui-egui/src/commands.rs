@@ -542,7 +542,11 @@ impl PdfCraftApp {
             "ocr.recognize" => self.dialog = Some(Dialog::RecognizeText),
             "ocr.enhance" => self.dialog = Some(Dialog::EnhanceScan),
             "ocr.export_text" => self.dialog = Some(Dialog::ExportOcrText),
-            "ocr.export_tables_csv" => self.dialog = Some(Dialog::ExportTablesCsv),
+            "ocr.export_tables_csv" | "ocr.export_tables_xlsx" => {
+                self.table_csv_draft.format =
+                    if id == "ocr.export_tables_xlsx" { crate::table_csv_ui::TableFormat::Xlsx } else { crate::table_csv_ui::TableFormat::Csv };
+                self.dialog = Some(Dialog::ExportTablesCsv);
+            }
             "ocr.folder" => self.dialog = Some(Dialog::OcrFolder),
             "ocr.recognize_batch" => self.ocr_files_dialog(),
             "ocr.correct" => self.ocr_verify.open = true,
