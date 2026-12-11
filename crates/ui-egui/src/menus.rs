@@ -99,6 +99,7 @@ const TITLES: &[&str] = &[
     "Page display",
     "Side panels",
     "Display theme",
+    "Read Out Loud",
     "Tools",
     "Fill & Sign",
 ];
@@ -175,6 +176,17 @@ const THEMES: &[&str] = &["view.theme", "view.theme.system", "view.theme.light",
 const PANES: &[&str] = &["view.side_panel", "view.tools_pane", "view.split"];
 const PANE_COMMANDS: &[&str] = &["comment.list", "form.fields", "ui.dock.reset"];
 const MODES: &[&str] = &["view.full_screen", "view.read_mode", crate::viewer_prefs::TOGGLE];
+/// View ▸ Read Out Loud (pdfcraft-JPN; Windows only).
+const READ_ALOUD: &[&str] = &[
+    "a11y.read_aloud_page",
+    "a11y.read_aloud_to_end",
+    "a11y.read_aloud_selection",
+    SEP,
+    "a11y.read_aloud_pause",
+    "a11y.read_aloud_stop",
+    SEP,
+    "a11y.read_aloud_options",
+];
 const PAGES: &[&str] = &[
     "page.organize",
     SEP,
@@ -361,6 +373,10 @@ impl PdfCraftApp {
         view.extend(list(PANE_COMMANDS, &mut used));
         view.push(Node::Separator);
         view.extend(list(MODES, &mut used));
+        // pdfcraft-JPN: Read Out Loud, where the speech voices are (Windows).
+        if pdfcraft_engine::read_aloud::supported() {
+            view.push(Node::submenu(tl!("Read Out Loud"), list(READ_ALOUD, &mut used)));
+        }
         view.push(Node::submenu(tl!("Display theme"), list(THEMES, &mut used)));
         view.push(Node::Separator);
         view.push(Node::submenu(tl!("Tools"), self.tools_menu(&used)));

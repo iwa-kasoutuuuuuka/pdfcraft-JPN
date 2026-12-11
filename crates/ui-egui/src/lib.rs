@@ -212,6 +212,7 @@ use workflows::ocr_verify;
 use workflows::ocr_web;
 use workflows::optimize_ui;
 use workflows::print_ui;
+use workflows::read_aloud_ui;
 use workflows::scan_clean_ui;
 use workflows::table_csv_ui;
 use workflows::vertical_ui;
@@ -795,6 +796,8 @@ pub struct PdfCraftApp {
     pub(crate) word_count_draft: word_count_ui::Draft,
     /// Edit ▸ Convert dates (和暦/西暦): the dates found and which to convert.
     pub(crate) date_convert_draft: era_dates_ui::Draft,
+    /// View ▸ Read Out Loud (pdfcraft-JPN): the reader and its voice, speed, pitch and volume.
+    pub(crate) read_aloud: read_aloud_ui::ReadAloud,
     pub printer_marks_draft: printer_marks_ui::PrinterMarksDraft,
     pub convert_colours_draft: convert_colours_ui::ConvertColoursDraft,
     pub hairlines_draft: hairlines_ui::HairlinesDraft,

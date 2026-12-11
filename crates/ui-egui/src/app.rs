@@ -361,6 +361,7 @@ impl PdfCraftApp {
             number_draft: NumberDraft { from: 1, to: 1, style: pdfcraft_engine::LabelStyle::Decimal, prefix: String::new(), start: 1 },
             word_count_draft: word_count_ui::Draft::default(),
             date_convert_draft: Default::default(),
+            read_aloud: Default::default(),
             printer_marks_draft: Default::default(),
             convert_colours_draft: Default::default(),
             hairlines_draft: Default::default(),
@@ -856,6 +857,7 @@ impl PdfCraftApp {
         self.window_preferences_frame(&ctx);
         self.process_pending_edits();
         palette::show(self, &ctx);
+        read_aloud_ui::show(self, &ctx);
         dialogs::show(self, &ctx);
         self.show_progress(&ctx);
         widgets::toast(self, &ctx);

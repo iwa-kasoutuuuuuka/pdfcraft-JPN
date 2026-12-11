@@ -22,6 +22,7 @@ mod model_render;
 mod ocr_text_folder;
 mod optimize_content_boundaries;
 mod portfolio_info;
+mod read_aloud;
 mod redact_after_stray_q_form;
 mod redact_text_after_q;
 mod render_warnings;

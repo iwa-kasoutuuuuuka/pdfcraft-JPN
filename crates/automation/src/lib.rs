@@ -33,6 +33,7 @@ mod model3d;
 mod model_render;
 mod ocr_export;
 mod printing;
+mod read_aloud;
 mod reading;
 mod redact;
 mod seal;

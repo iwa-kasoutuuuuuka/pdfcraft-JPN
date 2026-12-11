@@ -59,6 +59,11 @@ getrandom = "0.4"
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.4", features = ["wasm_js"] }
 
+[target.'cfg(windows)'.dependencies]
+# pdfcraft-JPN Read Out Loud (read_aloud): Windows.Media.SpeechSynthesis voices and
+# Windows.Media.Playback, safe projections only; the same 0.62 line as the OCR crate and the app.
+windows = { version = "0.62", default-features = false, features = ["std", "Foundation", "Foundation_Collections", "Media_Core", "Media_Playback", "Media_SpeechSynthesis", "Storage_Streams"] }
+
 [dev-dependencies]
 pdfcraft-testkit = { workspace = true }
 # JBIG2 fixtures (`encode_jbig2_generic`).
