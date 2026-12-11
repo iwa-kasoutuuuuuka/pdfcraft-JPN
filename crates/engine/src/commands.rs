@@ -381,6 +381,8 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("ocr.export_text", "Export recognized text…", None, None, Copying, "file-output"),
     c("ocr.export_tables_csv", "Export tables to CSV…", None, None, Copying, "file-spreadsheet"),
     c("ocr.folder", "OCR a folder…", None, None, Nothing, "files"),
+    // PdfCraft-JPN: name invoices and receipts by date, counterparty and total (`filing`).
+    c("ocr.name_invoices", "Name invoices and receipts…", None, None, Nothing, "file-text"),
     c("a11y.check", "Check for accessibility…", None, None, Document, "accessibility"),
     c("a11y.find_untagged", "Find untagged content", None, None, Document, "search"),
     c("a11y.autotag", "Automatically tag PDF", None, None, Document, "tag"),

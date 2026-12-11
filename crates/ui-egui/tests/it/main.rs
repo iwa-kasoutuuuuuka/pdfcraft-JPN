@@ -43,6 +43,7 @@ mod editing;
 mod editor_taps;
 mod era_dates;
 mod export;
+mod filing;
 mod fill_sign;
 mod folders;
 mod fonts;

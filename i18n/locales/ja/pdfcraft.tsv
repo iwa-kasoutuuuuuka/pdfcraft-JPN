@@ -4800,3 +4800,46 @@ calendar weekday	We	水
 	PP-OCRv5 is ready to use	PP-OCRv5 を使えるようになりました
 	The download was cancelled; nothing was saved	ダウンロードを中止しました。何も保存していません
 	The PP-OCRv5 models were not installed: {why}	PP-OCRv5 のモデルをインストールできませんでした: {why}
+	Name invoices and receipts…	請求書・領収書のファイル名づけ…
+	Name invoices and receipts	請求書・領収書のファイル名づけ
+	Name Invoices and Receipts	請求書・領収書のファイル名づけ
+	Reads the date, total and counterparty of each PDF, lets you check them, then copies the files under new names. The originals are not changed.	PDF ごとに取引日・合計金額・取引先を読み取り、確認したうえで新しい名前のコピーを作ります。元のファイルは変更しません。
+	Registered counterparties (one per line)	登録した取引先(1 行に 1 社)
+	Checked first, and written in names as you write them here.	最初に照合し、ファイル名にはここに書いたとおりに入れます。
+	Your own company names (one per line)	自社名(1 行に 1 社)
+	Never taken as the counterparty.	取引先としては使いません。
+	Only text in the files is read: make scanned files searchable with OCR a folder first. Anything not read with confidence is left empty for you to fill in.	ファイル内の文字だけを読みます。スキャンしたファイルは先に「フォルダーを一括 OCR」で検索できるようにしてください。確かに読めなかった項目は空欄のままにするので、入力してください。
+	Read the files	読み取る
+	Choose the folder of invoices and receipts	請求書・領収書のフォルダーを選択
+	{n} files read; {complete} have every field the name needs. Check each value; empty ones were not read with confidence.	{n} 件を読み取りました。ファイル名に必要な項目がそろっているのは {complete} 件です。値をすべて確認してください。空欄は確かに読めなかった項目です。
+	Counterparty	取引先
+	Amount (yen)	金額(円)
+	New name	新しい名前
+	Notes	メモ
+	Save the copies in	コピーの保存先
+	The name may use only {date}, {counterparty}, {amount} and {original}	名前に使えるのは {date}、{counterparty}、{amount}、{original} だけです
+	Write an index (CSV) of the copies	コピーの索引簿(CSV)を書き出す
+	A name already in use gets _2, _3 and so on; no file is replaced. Rows with an empty field the name needs are skipped.	同じ名前があれば _2、_3 … を付け、ファイルを上書きしません。名前に必要な項目が空の行はコピーしません。
+	Fix the values shown in red, or untick their rows.	赤字の値を直すか、その行のチェックを外してください。
+	Copy under the new names	新しい名前でコピー
+	Choose a folder for the renamed copies	名前を付けたコピーの保存先フォルダーを選択
+	{copied} copied, {skipped} skipped, {failed} failed	コピー {copied} 件、スキップ {skipped} 件、失敗 {failed} 件
+	Index: {name}	索引簿: {name}
+	Copied	コピー済み
+	Could not start reading the files	ファイルの読み取りを開始できませんでした
+	No PDF files in this folder	このフォルダーに PDF ファイルがありません
+	The invoices were read: open Name invoices and receipts to check them	読み取りが終わりました。「請求書・領収書のファイル名づけ」を開いて確認してください
+	No date was found	日付が見つかりません
+	Several dates, and none is marked as the issue date	日付が複数あり、発行日の表示がありません
+	No total was found	合計金額が見つかりません
+	Different totals are written	異なる合計金額が書かれています
+	No counterparty was found	取引先が見つかりません
+	Several names could be the counterparty	取引先の候補が複数あります
+	Counterparty read from a company-name pattern: check it	取引先は社名のパターンから読み取りました。確認してください
+	No text: make the file searchable with OCR a folder first	文字がありません。先に「フォルダーを一括 OCR」で検索できるようにしてください
+	The document's security doesn't allow copying its text	文書のセキュリティ設定で文字のコピーが許可されていません
+	The date is empty	日付が空です
+	The counterparty is empty	取引先が空です
+	The amount is empty	金額が空です
+	Stopped before this file	このファイルの前で停止しました
+	the copies would go into the folder of the originals: choose another output folder	コピー先が元のファイルと同じフォルダーです。別の保存先を選んでください

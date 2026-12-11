@@ -883,6 +883,8 @@ impl Automation {
             "export_text" => self.export_text(&a)?,
             "export_tables_csv" => self.export_tables_csv(&a)?,
             "ocr_folder" => self.ocr_folder(&a)?,
+            "docs_extract_fields" => self.docs_extract_fields(&a)?,
+            "docs_rename_apply" => self.docs_rename_apply(&a)?,
             "ocr_words" => self.ocr_words(&a)?,
             "ocr_review_apply" => self.ocr_review_apply(&a)?,
             "ocr_dictionary" => self.ocr_dictionary(&a)?,

@@ -231,6 +231,7 @@ impl PdfCraftApp {
             ocr_export_draft: Default::default(),
             table_csv_draft: Default::default(),
             ocr_folder: Default::default(),
+            filing: Default::default(),
             ocr_batch: None,
             #[cfg(target_arch = "wasm32")]
             ocr_web_batch: None,

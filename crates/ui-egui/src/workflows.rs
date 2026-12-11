@@ -7,6 +7,7 @@ pub(super) mod create_multiple_ui;
 pub(super) mod create_ui;
 pub(super) mod export_ui;
 pub(super) mod files;
+pub(super) mod filing_ui;
 pub(super) mod js_ui;
 pub(super) mod ocr_export_ui;
 pub(super) mod ocr_folder_ui;

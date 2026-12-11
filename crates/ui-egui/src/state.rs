@@ -189,6 +189,8 @@ pub enum Dialog {
     ExportTablesCsv,
     /// Scan & OCR ▸ OCR a folder.
     OcrFolder,
+    /// Scan & OCR ▸ Name invoices and receipts (帳票のファイル名づけ).
+    NameInvoices,
     /// The JavaScript console (⌘J).
     JsConsole,
     /// Document JavaScripts.
