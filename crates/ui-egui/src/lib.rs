@@ -214,8 +214,8 @@ use workflows::ocr_verify;
 use workflows::ocr_web;
 use workflows::optimize_ui;
 use workflows::print_ui;
-use workflows::redact_folder_ui;
 use workflows::read_aloud_ui;
+use workflows::redact_folder_ui;
 use workflows::scan_clean_ui;
 #[cfg(not(target_arch = "wasm32"))]
 use workflows::scanner_ui;
