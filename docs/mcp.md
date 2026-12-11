@@ -72,7 +72,7 @@ config works across the suite) keep the agent to the folders you give it:
 - Every file a tool reads must lie inside the **read root**: `doc_open`, `page_insert_file`,
   `page_replace`, `doc_combine` and `doc_create_multiple` inputs, `doc_create` images, stamp,
   picture, attachment, signature and form-image files, `doc_watermark` and `doc_background` files,
-  `doc_import_data`, `form_merge_data`, the files `action_run` and `ocr_recognize_files` process, the folder `ocr_folder` reads,
+  `doc_import_data`, `form_merge_data`, the files `action_run` and `ocr_recognize_files` process, the folders `ocr_folder` and `folder_search` read,
   digital ID, graphic and certificate files for signing and `sign_trust`, `text_font_import`, and
   the folders `text_font_files` searches. Without `directories`, `text_font_files` searches the read
   root instead of the installed fonts.

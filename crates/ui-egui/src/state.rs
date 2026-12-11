@@ -189,6 +189,8 @@ pub enum Dialog {
     ExportTablesCsv,
     /// Scan & OCR ▸ OCR a folder.
     OcrFolder,
+    /// Edit ▸ Search a folder.
+    SearchFolder,
     /// The JavaScript console (⌘J).
     JsConsole,
     /// Document JavaScripts.

@@ -265,6 +265,15 @@ cargo build --release -p pdfcraft -p pdfcraft-cli
 
 見つかった部分は、文書に書かれている文字のまま強調表示されます。「テキストを検索して墨消し」でも同じオプションが使えます。
 
+### フォルダー内のすべての PDF を検索
+
+**編集 ▸ フォルダー内を検索**(または **検索** パネルの「フォルダー内のすべての PDF を検索…」)で、フォルダー内の PDF をまとめて検索します。表記ゆれを無視する設定は最初からオンです。
+
+- 結果はファイルごとに、ページ番号と前後の文つきで並びます。クリックすると、そのファイルの該当ページを開きます。
+- サブフォルダーも含められます。1 回に最大 1000 ファイル、結果は最大 10000 件です。ファイルは読むだけで、変更しません。
+- 壊れたファイルとパスワード付きのファイルは一覧に示して飛ばします。文字のないスキャンは件数を表示するので、「フォルダーを一括 OCR」で検索可能にしてから検索し直してください。
+- AI エージェントからは `folder_search` ツールで使えます。
+
 ## 10. 個人情報を探して墨消し
 
 **PDF を墨消し ▸ テキストを検索して墨消し** で **個人情報を検索** を選び、探す種類にチェックを入れて **すべてマーク** を押します。
@@ -476,6 +485,7 @@ pwsh packaging/windows/package.ps1 -Arch x64
 | OCR の計測 | `cargo xtask ocr-bench`(`crates/ocr/examples/ocr_bench/`)。craft-fonts のフォントで合成した日本語のスキャンページを各エンジンに読ませ、文字の誤り率(CER)・行の再現率・1 秒あたりのページ数を出す。結果の JSON は `target/ocr-bench/report.json`。計測用で、配布物には入らない |
 | 個人情報の検出 | `crates/engine/src/pii_ja.rs` |
 | テキスト書き出し・フォルダー一括 OCR | `crates/engine/src/text_export.rs`・`ocr_folder.rs`、`crates/export/src/text_docx.rs` |
+| フォルダー内の検索 | `crates/engine/src/folder_search.rs`、`crates/ui-egui/src/workflows/folder_search_ui.rs` |
 
 テスト: `cargo test -p pdfcraft-fonts -p pdfcraft-edit -p pdfcraft-render -p pdfcraft-ocr -p pdfcraft-engine -p pdfcraft-automation -p pdfcraft-cli -p pdfcraft-ui-egui`
 

@@ -44,6 +44,7 @@ mod editor_taps;
 mod era_dates;
 mod export;
 mod fill_sign;
+mod folder_search;
 mod folders;
 mod fonts;
 mod forms;

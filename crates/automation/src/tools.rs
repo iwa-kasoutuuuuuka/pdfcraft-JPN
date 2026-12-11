@@ -1732,6 +1732,22 @@ pub fn tools() -> Vec<ToolDef> {
                 }),
                 &["folder"],
             )),
+        t("folder_search", "Search all PDFs in a folder", "Edit ▸ Search a folder: every match of query in the page text of the PDFs in folder (recursive also takes subfolders; links are never followed), one file at a time, read only. Matching is the find bar's: case-insensitive unless case_sensitive, whole_words when asked, and with Japanese notation variants ignored unless ignore_variants is false (full-width and half-width forms, hiragana and katakana, old and new kanji: 東京大学 finds 東京大學, かたかな finds カタカナ, abc finds ＡＢＣ). Returns count, truncated (the results stopped at max_results, default 1000, at most 10000), hits (path, relative, page 1-based, text as on the page, before and after: up to 120 characters of context on one line) and per file: status searched (pages, hits, unreadable_pages), no_text (a scan without a text layer: ocr_folder makes it searchable), skipped (password protected) or failed (with the reason). A damaged file does not stop the search. A folder of more than 1000 PDFs or 4 GiB is refused before anything is read; a file over 256 MiB fails alone. Paths honour root.")
+            .ro()
+            .cmd("edit.search_folder")
+            .with(schema(
+                json!({
+                    "folder": { "type": "string" },
+                    "query": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "Word or phrase to find." },
+                    "recursive": { "type": "boolean", "description": "Also search the PDFs of subfolders (default false)." },
+                    "case_sensitive": { "type": "boolean", "description": "Default false." },
+                    "whole_words": { "type": "boolean", "description": "Default false." },
+                    "ignore_variants": { "type": "boolean", "description": "Ignore Japanese notation variants (default true)." },
+                    "max_results": { "type": "integer", "minimum": 1, "maximum": 10000, "description": "Most matches returned (default 1000)." },
+                    "max_files": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Refuse a folder with more PDFs than this (default and most: 1000)." },
+                }),
+                &["folder", "query"],
+            )),
         t("ocr_status", "OCR status", "Whether text recognition is available, where it looks for models (release packages include them; a source build fetches them with `cargo xtask models`; PDFCRAFT_MODELS overrides), its languages, and the engines: ocrs (built in, models), tesseract (an installed program, with its path) and windows (the Windows built-in OCR, on Windows). The japanese entry says whether tesseract's jpn and jpn_vert language data are installed (language ja reads horizontal and, with jpn_vert, vertical text; ja-vert reads vertical-only pages) and where to get them.")
             .ro()
             .cmd("ocr.recognize")

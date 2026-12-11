@@ -544,6 +544,16 @@ impl PdfCraftApp {
             "ocr.export_text" => self.dialog = Some(Dialog::ExportOcrText),
             "ocr.export_tables_csv" => self.dialog = Some(Dialog::ExportTablesCsv),
             "ocr.folder" => self.dialog = Some(Dialog::OcrFolder),
+            "edit.search_folder" => {
+                // Carry over what the document's search holds, when the folder search has nothing yet.
+                if self.folder_search.query.is_empty()
+                    && let Some(query) = self.active.and_then(|i| self.views.get(i)).and_then(|v| v.find.as_ref()).map(|f| f.query.trim().to_string())
+                {
+                    self.folder_search.query = query;
+                }
+                self.folder_search.focus = true;
+                self.dialog = Some(Dialog::SearchFolder);
+            }
             "ocr.recognize_batch" => self.ocr_files_dialog(),
             "ocr.correct" => self.ocr_verify.open = true,
             "edit.edit_text" => {
