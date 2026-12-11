@@ -158,9 +158,12 @@ fn accuracy_on_scanned_synthetic_invoices() {
             total / 11
         );
         let mut s = Session::new();
-        let Ok(typed) = s.create_from_text("t", &text) else {
-            eprintln!("skipped: built without craft-fonts");
-            return;
+        let typed = match s.create_from_text("t", &text) {
+            Ok(t) => t,
+            Err(e) => {
+                eprintln!("skipped: the invoice could not be typeset ({e}); craft-fonts is needed");
+                return;
+            }
         };
         let id = s.open("t.pdf", None, typed, None).unwrap();
         let png = export::Exporter::new(s.get(id).unwrap()).png(0, 200.0).unwrap();
