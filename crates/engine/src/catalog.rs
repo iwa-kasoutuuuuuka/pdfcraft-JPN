@@ -198,6 +198,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                     item("Insert", "file-plus-2", "page.insert", Ready),
                     item("Replace", "replace", "page.replace", Ready),
                     item("Split", "scissors", "page.split", Ready),
+                    item("Blank pages", "file-scan", "page.find_blank", Ready),
                 ],
             },
             ToolSection {
@@ -208,6 +209,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                     item("Duplicate pages", "copy-plus", "page.duplicate", Ready),
                     item("Reverse pages", "arrow-up-down", "page.reverse", Ready),
                     item("Page labels", "tag", "page.number", Ready),
+                    item("Separator sheet", "file-plus", "page.separator_sheet", Ready),
                     item("Page transitions", "presentation", "page.transitions", Planned("M4")),
                 ],
             },

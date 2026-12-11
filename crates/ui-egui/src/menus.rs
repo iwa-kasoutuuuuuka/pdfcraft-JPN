@@ -183,6 +183,7 @@ const PAGES: &[&str] = &[
     "page.replace",
     "page.extract",
     "page.split",
+    "page.find_blank",
     "page.duplicate",
     "page.delete",
     SEP,

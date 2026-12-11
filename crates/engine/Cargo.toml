@@ -49,6 +49,12 @@ url = "2.5"
 idna = "1.1"
 icu_properties = "2.3"
 unicode-segmentation = "1.13"
+# Separator sheets (page_separators): reading a sheet's QR code (quircs, MIT; its num-traits,
+# num-derive and thiserror are MIT OR Apache-2.0, unicode-ident adds Unicode-3.0) and drawing one
+# (qrcodegen, MIT, no dependencies). rqrr was not taken: its lru pulls foldhash (Zlib), which is
+# not on the AGENTS.md allowlist.
+quircs = "0.10"
+qrcodegen = "1.8"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # Already in the graph through lopdf; used only for the local UTC offset ("today"). The workspace

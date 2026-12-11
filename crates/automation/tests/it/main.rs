@@ -21,6 +21,7 @@ mod model_3d;
 mod model_render;
 mod ocr_text_folder;
 mod optimize_content_boundaries;
+mod page_separators;
 mod portfolio_info;
 mod redact_after_stray_q_form;
 mod redact_text_after_q;

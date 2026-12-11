@@ -187,6 +187,8 @@ pub enum Dialog {
     ExportOcrText,
     /// Scan & OCR ▸ Export tables to CSV.
     ExportTablesCsv,
+    /// Organize pages ▸ Blank pages and separator sheets.
+    BlankPages,
     /// Scan & OCR ▸ OCR a folder.
     OcrFolder,
     /// The JavaScript console (⌘J).

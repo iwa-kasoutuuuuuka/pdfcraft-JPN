@@ -161,6 +161,7 @@ fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
             Dialog::PinTool => 540.0,
             Dialog::CreateVertical => 640.0,
             Dialog::ConvertDates => 620.0,
+            Dialog::BlankPages => 640.0,
             _ => 520.0,
         });
         if dialog_body(ui, app, dialog, &mut req) {
@@ -470,6 +471,10 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
         }
         Dialog::OcrFolder => {
             req.close = crate::ocr_folder_ui::body(ui, app, &t);
+            return false;
+        }
+        Dialog::BlankPages => {
+            req.close = crate::blank_pages_ui::body(ui, app, &t);
             return false;
         }
         Dialog::EnhanceScan => {

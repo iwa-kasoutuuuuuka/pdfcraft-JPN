@@ -422,6 +422,8 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("page.replace", "Replace pages…", PAGES, None, Assembly, "replace"),
     c("page.extract", "Extract pages…", PAGES, None, Assembly, "file-output"),
     c("page.split", "Split document…", PAGES, None, Assembly, "scissors"),
+    c("page.find_blank", "Blank pages and separator sheets…", PAGES, None, Document, "file-scan"),
+    c("page.separator_sheet", "Create separator sheet…", None, None, Nothing, "file-plus"),
     c("page.number", "Number pages…", PAGES, None, Assembly, "hash"),
     c("prepress.marks", "Add printer marks…", None, None, Modification, "ruler"),
     c("prepress.marks.remove", "Remove printer marks", None, None, Marks(crate::MarkKind::PrinterMarks), "ruler"),
