@@ -32,6 +32,7 @@ pub mod era_dates;
 mod error;
 pub mod export;
 pub mod field_table;
+pub mod filing;
 mod fill_sign;
 pub mod folder_search;
 mod history;

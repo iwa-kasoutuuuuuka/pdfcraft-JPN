@@ -1884,6 +1884,46 @@ pub fn tools() -> Vec<ToolDef> {
                 }),
                 &["folder", "query"],
             )),
+        t("docs_extract_fields", "Read invoice fields (帳票の項目)", "Read the transaction date, the total and the counterparty of every PDF invoice or receipt in folder (recursive also takes subfolders), from the text of each file's first 5 pages; a scanned file without text is listed with an error saying to run ocr_folder first. Dates: era and Western dates as dates_find_ja reads them (令和6年5月1日, R6.5.1, 2024/5/1), the one labelled as the issue or transaction date (発行日, 請求日, 領収日, 日付, …) first; due dates (お支払期限, 振込期限, …) are never taken; without a label only a lone date is taken. Total: the amount after ご請求金額 and its kin, then 合計金額 / 総合計, then 合計, and on receipts 金 11,000円也 or ¥11,000- alone on a line; lines about tax, subtotals, tax-rate breakdowns (10%対象), amounts before tax and earlier balances are passed over. Counterparty: the names in companies first (compared without spaces, widths or (株)/㈱), else a name with a legal form (株式会社, 合同会社, 一般社団法人, …; counterparty_from pattern, to be checked); the addressee (a name followed by 御中 or 様) and the names in own_names are never the counterparty. A field that can't be read with confidence is null, never guessed, and notes say why. Returns per file: file (below folder), date (YYYY-MM-DD), date_text, amount (yen), amount_text, counterparty, counterparty_from (registered or pattern), proposed_name (from template, null while a field it uses is empty) and notes, or error; with count, complete and unread. Read only; review the values, then docs_rename_apply copies. At most 1000 PDFs, 256 MiB each. Paths honour root.")
+            .ro()
+            .cmd("ocr.name_invoices")
+            .with(schema(
+                json!({
+                    "folder": { "type": "string" },
+                    "recursive": { "type": "boolean", "description": "Also read the PDFs of subfolders (default false)." },
+                    "companies": { "type": "array", "items": { "type": "string" }, "description": "Registered counterparties, written as they should appear in names (checked first)." },
+                    "own_names": { "type": "array", "items": { "type": "string" }, "description": "Your own company names: never taken as the counterparty." },
+                    "template": { "type": "string", "description": "Name template for proposed_name: {date} (YYYYMMDD), {counterparty}, {amount}, {original} (default {date}_{counterparty}_{amount})." },
+                    "max_files": { "type": "integer", "minimum": 1, "maximum": 1000 },
+                }),
+                &["folder"],
+            )),
+        t("docs_rename_apply", "Copy invoices under new names (帳票の名前づけ)", "Copy the PDFs listed in rows (file, a path below folder, as docs_extract_fields lists it, with the reviewed date YYYY-MM-DD, counterparty and amount) into output_dir under names built by template ({date} as YYYYMMDD, {counterparty}, {amount}, {original}; default {date}_{counterparty}_{amount}), plus .pdf. The originals are only read, and output_dir may not be their folder. A file is never replaced: a name in use gets _2, _3, …. Characters Windows forbids become their full-width forms (/ becomes ／), control characters go, reserved device names get a leading _, and names are cut (the counterparty first) to 80 characters and so that the path stays within 259 characters. A row missing a field the template uses is skipped with the reason, never named with a guess; a row that fails does not stop the others. Writes an index CSV of the copies into output_dir (index, default 索引簿.csv; false for none; a name in use gets a number): UTF-8 with a byte order mark for Excel, columns 取引日, 取引先, 金額, ファイル名, 元のファイル, and cells that would start a formula (=, +, -, @) prefixed with '. Returns copied / skipped / failed, index, and per row status with output or reason. Paths honour root. This is a filing aid: it makes no claim about meeting legal record-keeping requirements.")
+            .cmd("ocr.name_invoices")
+            .with(schema(
+                json!({
+                    "folder": { "type": "string" },
+                    "output_dir": { "type": "string" },
+                    "rows": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 1000,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "file": { "type": "string" },
+                                "date": { "type": "string", "description": "YYYY-MM-DD (also 20240501, 2024/5/1, 令和6年5月1日)." },
+                                "counterparty": { "type": "string" },
+                                "amount": { "type": "integer", "minimum": 0 },
+                            },
+                            "required": ["file"],
+                        },
+                    },
+                    "template": { "type": "string" },
+                    "index": { "type": ["string", "boolean"], "description": "Index file name in output_dir (default 索引簿.csv), or false for none." },
+                }),
+                &["folder", "output_dir", "rows"],
+            )),
         t("ocr_status", "OCR status", "Whether text recognition is available, where it looks for models (release packages include them; a source build fetches them with `cargo xtask models`; PDFCRAFT_MODELS overrides), its languages, and the engines: ocrs (built in, models), tesseract (an installed program, with its path) and windows (the Windows built-in OCR, on Windows). The japanese entry says whether tesseract's jpn and jpn_vert language data are installed (language ja reads horizontal and, with jpn_vert, vertical text; ja-vert reads vertical-only pages) and where to get them.")
             .ro()
             .cmd("ocr.recognize")

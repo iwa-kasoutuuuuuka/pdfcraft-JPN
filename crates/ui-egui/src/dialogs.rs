@@ -491,6 +491,10 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             req.close = crate::ocr_folder_ui::body(ui, app, &t);
             return false;
         }
+        Dialog::NameInvoices => {
+            req.close = crate::filing_ui::body(ui, app, &t);
+            return false;
+        }
         Dialog::EnhanceScan => {
             let (go, cancel) = crate::scan_clean_ui::body(ui, app, &t);
             req.scan_clean_now = go;

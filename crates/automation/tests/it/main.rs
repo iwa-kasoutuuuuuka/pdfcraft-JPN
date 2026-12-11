@@ -10,6 +10,7 @@ mod batch_failures;
 mod batch_secrets;
 mod button_caption;
 mod era_dates;
+mod filing;
 mod find_text;
 mod folder_search;
 mod form_bulk;

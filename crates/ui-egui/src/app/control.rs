@@ -130,6 +130,7 @@ impl PdfCraftApp {
                     "ocr-folder" => Some(Dialog::OcrFolder),
                     "redact-folder" => Some(Dialog::RedactFolder),
                     "search-folder" => Some(Dialog::SearchFolder),
+                    "name-invoices" => Some(Dialog::NameInvoices),
                     "js-console" => Some(Dialog::JsConsole),
                     "document-js" => Some(Dialog::DocumentJs),
                     "preferences" => Some(Dialog::Preferences),

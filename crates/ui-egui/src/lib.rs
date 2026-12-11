@@ -202,6 +202,7 @@ use workflows::compare_ui;
 use workflows::create_ui;
 use workflows::export_ui;
 use workflows::files;
+use workflows::filing_ui;
 use workflows::folder_search_ui;
 use workflows::js_ui;
 use workflows::ocr_export_ui;
@@ -636,6 +637,8 @@ pub struct PdfCraftApp {
     /// Create ▸ Scanner and Insert pages from scanner: the scanners, the choices and the scan.
     #[cfg(not(target_arch = "wasm32"))]
     pub scanner: scanner_ui::ScanState,
+    /// Scan & OCR: Name invoices and receipts: the lists, the review table and the run.
+    pub filing: filing_ui::FilingState,
     pub ocr_batch: Option<std::sync::Arc<std::sync::Mutex<ocr_ui::BatchProgress>>>,
     /// The web build's files being read in Web Workers (progress in `ocr_batch`).
     #[cfg(target_arch = "wasm32")]

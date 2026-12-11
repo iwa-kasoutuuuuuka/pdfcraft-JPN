@@ -236,6 +236,7 @@ impl PdfCraftApp {
             folder_search: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             scanner: Default::default(),
+            filing: Default::default(),
             ocr_batch: None,
             #[cfg(target_arch = "wasm32")]
             ocr_web_batch: None,

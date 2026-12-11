@@ -577,6 +577,7 @@ impl PdfCraftApp {
                 self.folder_search.focus = true;
                 self.dialog = Some(Dialog::SearchFolder);
             }
+            "ocr.name_invoices" => self.dialog = Some(Dialog::NameInvoices),
             "ocr.recognize_batch" => self.ocr_files_dialog(),
             "ocr.correct" => self.ocr_verify.open = true,
             "edit.edit_text" => {

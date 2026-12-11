@@ -197,6 +197,8 @@ pub enum Dialog {
     SearchFolder,
     /// Create ▸ Scanner, Insert pages from scanner.
     Scanner,
+    /// Scan & OCR ▸ Name invoices and receipts (帳票のファイル名づけ).
+    NameInvoices,
     /// The JavaScript console (⌘J).
     JsConsole,
     /// Document JavaScripts.
