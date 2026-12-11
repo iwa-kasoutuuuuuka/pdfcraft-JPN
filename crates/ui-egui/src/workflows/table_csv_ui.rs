@@ -15,9 +15,15 @@ use crate::marks_ui::PageRange;
 use crate::theme::{self, Tokens};
 use crate::{PdfCraftApp, widgets};
 
+pub use crate::table_xlsx_ui::TableFormat;
+
 /// The dialog's choices, kept between uses.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TableCsvDraft {
+    /// CSV files or one Excel workbook (set by the command that opens the dialog).
+    pub format: TableFormat,
+    /// Excel: write cells that are plainly numbers as numbers (otherwise every cell is text).
+    pub numbers: bool,
     pub layout: CsvLayout,
     pub range: PageRange,
     /// Use the ruled lines of drawn tables.
@@ -28,7 +34,14 @@ pub struct TableCsvDraft {
 
 impl Default for TableCsvDraft {
     fn default() -> Self {
-        Self { layout: CsvLayout::PerTable, range: PageRange::default(), use_rules: true, ocr_if_needed: true }
+        Self {
+            format: TableFormat::Csv,
+            numbers: false,
+            layout: CsvLayout::PerTable,
+            range: PageRange::default(),
+            use_rules: true,
+            ocr_if_needed: true,
+        }
     }
 }
 
@@ -37,19 +50,23 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     let count = app.active_ids().and_then(|(_, id)| app.session.get(id)).map_or(0, |d| d.info.pages.len());
     let engine_problem = pdfcraft_engine::ocr::engine_unavailable_reason(app.ocr_draft.engine);
     let d = &mut app.table_csv_draft;
-    ui.label(egui::RichText::new(tl!("Export Tables to CSV")).font(theme::semibold(18.0)));
-    ui.add_space(4.0);
-    ui.label(
-        egui::RichText::new(tl!("Finds tables from where the text sits on the page and saves them as CSV that Excel opens (UTF-8 with BOM)."))
-            .small()
-            .color(t.text_faint),
-    );
-    ui.add_space(8.0);
-    ui.horizontal(|ui| {
-        ui.label(tl!("Files"));
-        widgets::radio_value(ui, &mut d.layout, CsvLayout::PerTable, tl!("One CSV per table"));
-        widgets::radio_value(ui, &mut d.layout, CsvLayout::OneFile, tl!("All tables in one CSV"));
-    });
+    if d.format == TableFormat::Xlsx {
+        crate::table_xlsx_ui::header(ui, d, t);
+    } else {
+        ui.label(egui::RichText::new(tl!("Export Tables to CSV")).font(theme::semibold(18.0)));
+        ui.add_space(4.0);
+        ui.label(
+            egui::RichText::new(tl!("Finds tables from where the text sits on the page and saves them as CSV that Excel opens (UTF-8 with BOM)."))
+                .small()
+                .color(t.text_faint),
+        );
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            ui.label(tl!("Files"));
+            widgets::radio_value(ui, &mut d.layout, CsvLayout::PerTable, tl!("One CSV per table"));
+            widgets::radio_value(ui, &mut d.layout, CsvLayout::OneFile, tl!("All tables in one CSV"));
+        });
+    }
     ui.add_space(6.0);
     ui.add(widgets::checkbox(&mut d.use_rules, tl!("Use the ruled lines of tables")))
         .on_hover_text(tl!("Where lines are drawn around the cells, they decide the cells; elsewhere the gaps between words do"));
@@ -86,6 +103,10 @@ fn per_table_path(path: &std::path::Path, table: &pdfcraft_engine::table_csv::Fo
 impl PdfCraftApp {
     /// Ask where to save, then export the tables of the active document in the background.
     pub fn start_table_csv_export(&mut self) {
+        if self.table_csv_draft.format == TableFormat::Xlsx {
+            self.start_table_xlsx_export();
+            return;
+        }
         if !self.commit_form_typing() {
             return;
         }

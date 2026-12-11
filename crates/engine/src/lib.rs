@@ -60,6 +60,7 @@ pub mod signature_scan;
 mod sources;
 mod stamp_preview;
 pub mod table_csv;
+pub mod table_xlsx;
 #[cfg(test)]
 mod test_hooks;
 pub mod text_export;

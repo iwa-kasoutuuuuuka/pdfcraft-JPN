@@ -27,5 +27,6 @@ mod redact_text_after_q;
 mod render_warnings;
 mod seal;
 mod table_csv;
+mod table_xlsx;
 mod text_copy;
 mod unreadable_objects;

@@ -38,6 +38,7 @@ mod redact;
 mod seal;
 mod signing;
 mod table_csv;
+mod table_xlsx;
 mod text_cache;
 mod tools;
 mod vertical_doc;

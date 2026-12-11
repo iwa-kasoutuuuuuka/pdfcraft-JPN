@@ -88,6 +88,7 @@ mod split_view_render;
 mod stamps;
 mod status_layers;
 mod table_csv;
+mod table_xlsx;
 mod text_select;
 mod theme;
 mod theme_button;

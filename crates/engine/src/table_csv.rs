@@ -238,8 +238,29 @@ pub(crate) fn export_tables_csv_with(
     pages: &[usize],
     options: &TableCsvOptions,
     engines: &dyn Fn(&OcrSettings) -> Result<Recognizers, String>,
-    mut progress: impl FnMut(usize, usize) -> bool,
+    progress: impl FnMut(usize, usize) -> bool,
 ) -> Result<TableCsvExport, String> {
+    let (mut out, found) = find_tables_with(src, name, pages, options, engines, progress)?;
+    if !found.is_empty() {
+        out.files = match options.layout {
+            CsvLayout::PerTable => found.iter().map(|t| csv_bytes([t])).collect(),
+            CsvLayout::OneFile => vec![csv_bytes(&found)],
+        };
+    }
+    Ok(out)
+}
+
+/// The tables of pages `pages` (0-based) of `src`, read first by OCR where asked: the summary
+/// (with no files) and the tables themselves, in the order of its `tables`. Shared by the CSV and
+/// the Excel export ([`crate::table_xlsx`]); `options.layout` is not used here.
+pub(crate) fn find_tables_with(
+    src: ExportSource,
+    name: &str,
+    pages: &[usize],
+    options: &TableCsvOptions,
+    engines: &dyn Fn(&OcrSettings) -> Result<Recognizers, String>,
+    mut progress: impl FnMut(usize, usize) -> bool,
+) -> Result<(TableCsvExport, Vec<Table>), String> {
     if pages.is_empty() {
         return Err("no pages to export".into());
     }
@@ -281,14 +302,9 @@ pub(crate) fn export_tables_csv_with(
     }
     if found.is_empty() {
         out.warnings.push("no tables were found".into());
-    } else {
-        out.files = match options.layout {
-            CsvLayout::PerTable => found.iter().map(|t| csv_bytes([t])).collect(),
-            CsvLayout::OneFile => vec![csv_bytes(&found)],
-        };
     }
-    Ok(out)
+    Ok((out, found))
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

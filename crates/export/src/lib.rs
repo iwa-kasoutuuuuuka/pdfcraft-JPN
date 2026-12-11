@@ -24,6 +24,7 @@ mod clip;
 mod flow;
 mod layout;
 mod text_docx;
+mod xlsx;
 
 pub(crate) use as_docx::hex;
 #[cfg(test)]
@@ -45,6 +46,7 @@ pub use layout::{Block, Cell, Image, Page, Table};
 use layout::{LOOKUP_STEPS, MAX_COLS, body_size};
 pub(crate) use layout::{Run, flowing_paragraphs, reading_order, tables};
 pub use text_docx::{TextDocxStyle, TextPage, text_docx};
+pub use xlsx::{MAX_SHEETS, Sheet, XlsxOptions, plain_number, xlsx};
 
 #[cfg(test)]
 mod tests;

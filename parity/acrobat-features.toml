@@ -7320,11 +7320,11 @@ title = "Export to Excel (.xlsx) with table detection"
 area = "J"
 tier = "P1"
 milestone = "M10"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["ocr.export_tables_xlsx"]
+tools = ["export_tables_xlsx"]
+evidence = ["crates/automation/tests/it/table_xlsx.rs::export_tables_xlsx_writes_a_sheet_per_table_with_text_cells_and_optional_numbers", "crates/export/src/xlsx.rs::cells_are_text_by_default_so_leading_zeros_and_formulas_stay_as_written", "crates/export/src/xlsx.rs::sheet_names_lose_forbidden_characters_and_become_unique"]
+notes = "Scan & OCR > Export tables to Excel. The tables found as for CSV (ocr.export-tables-csv; optional OCR first on a scratch copy) go into one workbook, one sheet per table named p<page>_t<n>. Cells are text (number format @) by default so leading zeros stay; plain numbers can be converted on request; no cell is ever a formula; XML-invalid characters dropped, _xHHHH_ escaped, sheet names cleaned and made unique. Partial: only detected tables are exported, not the page's other text, and no cell formatting, merged cells or images are carried over."
 
 [[feature]]
 id = "create.export-pptx"
