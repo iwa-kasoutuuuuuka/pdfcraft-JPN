@@ -124,7 +124,7 @@ fn docs_extract_fields_reads_the_fields_and_leaves_unread_ones_empty() {
     }
 }
 
-/// Synthetic scans: invoices typeset with a craft-fonts face, rendered at 200 dpi, made into
+/// Synthetic scans: invoices typeset with a craft-fonts face (Edit::AddText), rendered at 200 dpi, made into
 /// image-only PDFs, made searchable with `ocr_folder` and read. Needs craft-fonts and an OCR
 /// engine that reads Japanese, so it runs only when asked:
 /// `cargo test -p pdfcraft-automation --test it filing::accuracy_on_scanned -- --ignored --nocapture`.
@@ -145,7 +145,7 @@ fn accuracy_on_scanned_synthetic_invoices() {
             let s = total.to_string();
             let mut out = String::new();
             for (i, c) in s.chars().enumerate() {
-                if i > 0 && (s.len() - i) % 3 == 0 {
+                if i > 0 && (s.len() - i).is_multiple_of(3) {
                     out.push(',');
                 }
                 out.push(c);
@@ -158,14 +158,12 @@ fn accuracy_on_scanned_synthetic_invoices() {
             total / 11
         );
         let mut s = Session::new();
-        let typed = match s.create_from_text("t", &text) {
-            Ok(t) => t,
-            Err(e) => {
-                eprintln!("skipped: the invoice could not be typeset ({e}); craft-fonts is needed");
-                return;
-            }
-        };
-        let id = s.open("t.pdf", None, typed, None).unwrap();
+        let id = s.open("t.pdf", None, Arc::new(blank()), None).unwrap();
+        let added = pdfcraft_engine::AddedText { text, rect: [50.0, 50.0, 545.0, 800.0], size: 14.0, ..Default::default() };
+        if let Err(e) = s.apply(id, Edit::AddText { page: 0, text: added }) {
+            eprintln!("skipped: the invoice could not be typeset ({e}); craft-fonts is needed");
+            return;
+        }
         let png = export::Exporter::new(s.get(id).unwrap()).png(0, 200.0).unwrap();
         let scan = s.create_from_images(&[("scan.png".into(), png)]).unwrap().to_vec();
         let name = format!("{k:02}.pdf");

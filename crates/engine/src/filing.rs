@@ -853,11 +853,14 @@ pub fn pdf_lines(name: &str, bytes: Arc<Vec<u8>>) -> Result<Vec<String>, String>
     Ok(lines)
 }
 
+/// A piece of text and its box in user space.
+type Piece = ([f64; 4], String);
+
 /// Pieces of text that sit on one baseline joined into one line, left to right, top line first.
 /// An OCR text layer (and many generators) writes each word as a piece of its own, so a label and
 /// its value (`ご請求金額` … `¥110,000`) only meet again here. Pieces taller than wide with more
 /// than one character (vertical text) stay on their own.
-pub(crate) fn visual_lines(mut pieces: Vec<([f64; 4], String)>) -> Vec<String> {
+pub(crate) fn visual_lines(mut pieces: Vec<Piece>) -> Vec<String> {
     let finite = |r: &[f64; 4]| r.iter().all(|v| v.is_finite());
     pieces.retain(|(r, t)| finite(r) && !t.trim().is_empty());
     let centre = |r: &[f64; 4]| (r[1] + r[3]) / 2.0;
@@ -865,7 +868,8 @@ pub(crate) fn visual_lines(mut pieces: Vec<([f64; 4], String)>) -> Vec<String> {
     let vertical = |r: &[f64; 4], t: &str| height(r) > (r[2] - r[0]).abs() * 1.5 && t.chars().count() > 1;
     // Top of the page first (PDF y grows upwards).
     pieces.sort_by(|a, b| centre(&b.0).total_cmp(&centre(&a.0)));
-    let mut groups: Vec<(f64, f64, Vec<([f64; 4], String)>)> = Vec::new();
+    // (centre, height, pieces) of each line.
+    let mut groups: Vec<(f64, f64, Vec<Piece>)> = Vec::new();
     for (r, t) in pieces {
         let (c, h) = (centre(&r), height(&r));
         let joins = !vertical(&r, &t)
