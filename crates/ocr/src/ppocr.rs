@@ -11,9 +11,10 @@
 //! - **Direction.** When most boxes are tall (or the language is `ja-vert`), the page is
 //!   vertical: its tall boxes are columns and are turned a quarter left before reading (the
 //!   column's top becomes the line's left end), and the reading order is columns right to left.
-//! - **Recognition (CTC).** Each box is scaled to [`REC_HEIGHT`] px high; widths are rounded up to a
-//!   multiple of [`REC_BUCKET`] (padded with mid grey, as PaddleOCR pads) and up to [`REC_BATCH`]
-//!   lines of one width go through the network together. Greedy CTC decoding (blank = class 0)
+//! - **Recognition (CTC).** Each box is scaled to [`REC_HEIGHT`] px high, and lines of about one
+//!   width go through the network together, padded with mid grey as PaddleOCR pads (see
+//!   `batches`: on the GPU to a multiple of [`REC_BUCKET`], many lines at once; on the CPU to
+//!   the batch's widest line and a margin). Greedy CTC decoding (blank = class 0)
 //!   maps class `i` to entry `i - 1` of the model's own dictionary (`character_dict` in its
 //!   `inference.yml`), with a space as the optional last class.
 //! - **Words.** The time step each character is emitted at places it along its line, so every
@@ -74,10 +75,23 @@ pub const BOX_THRESHOLD: f32 = 0.6;
 pub const UNCLIP_RATIO: f32 = 1.5;
 /// Recogniser input height, in pixels.
 pub const REC_HEIGHT: usize = 48;
-/// Recogniser widths are rounded up to a multiple of this.
+/// Recogniser widths on the GPU are rounded up to a multiple of this (see `batches`).
 pub const REC_BUCKET: usize = 160;
-/// Lines read in one recogniser run, at most.
+/// The recogniser's horizontal stride: one output step per this many input pixels. Widths on
+/// the CPU are rounded up to it.
+pub const REC_STEP: usize = 8;
+/// Blank input the CPU leaves after a batch's widest line. With none, lines read slightly
+/// worse on catalogue pages (unordered CER +0.3 points, line recall -0.7); 32 px reads as the
+/// GPU's buckets do.
+pub const REC_MARGIN: usize = 32;
+/// Lines read in one recogniser run on the CPU, at most.
 pub const REC_BATCH: usize = 8;
+/// Lines read in one recogniser run on the GPU, at most: each run costs it round trips, so it
+/// reads more at once (on 40 catalogue pages 64 read about 1.37 times as fast as 8).
+pub const REC_GPU_BATCH: usize = 64;
+/// Input columns (lines × padded width) in one recogniser run on the GPU, at most: 64 lines of
+/// 320 px, fewer when they are wider. It bounds the batch's input at 12 MB.
+pub const REC_GPU_COLUMNS: usize = REC_GPU_BATCH * 320;
 /// The widest recogniser input, in pixels (PaddleOCR's own limit).
 pub const REC_MAX_WIDTH: usize = 3200;
 /// Boxes read per page, at most: the largest real catalogue page had about 400. Beyond this the
@@ -679,48 +693,44 @@ impl PpOcr {
         Ok(boxes_from_map(&data, pw, ph, w, h))
     }
 
-    /// Read `lines` in batches of equal padded width, cropping each batch only when it runs
-    /// (at most [`REC_BATCH`] lines are held at once). Returns each line's characters, in the
-    /// order given.
+    /// Read `lines` in batches (see [`batches`]), cropping each batch only when it runs (one
+    /// batch's input is held at a time). Returns each line's characters, in the order given.
     fn read_lines(&self, page: &Grey, lines: &[Pending], notes: &mut Vec<String>) -> Result<Vec<Vec<ReadChar>>, OcrError> {
-        let mut order: Vec<usize> = (0..lines.len()).collect();
-        order.sort_by_key(|&i| lines.get(i).map_or(0, |l| bucket(l.rw)));
+        let widths: Vec<usize> = lines.iter().map(|l| l.rw).collect();
+        let on_gpu = self.gpu.as_ref().is_some_and(|g| g.healthy.load(Ordering::Relaxed));
         let mut out = vec![Vec::new(); lines.len()];
-        for group in order.chunk_by(|&a, &b| lines.get(a).map(|l| bucket(l.rw)) == lines.get(b).map(|l| bucket(l.rw))) {
-            for batch in group.chunks(REC_BATCH) {
-                let Some(bw) = batch.first().and_then(|&k| lines.get(k)).map(|l| bucket(l.rw)) else { continue };
-                let n = batch.len();
-                let plane = REC_HEIGHT * bw;
-                let mut input = vec![0.0f32; n * 3 * plane];
-                for (slot, &k) in batch.iter().enumerate() {
-                    let Some(line) = lines.get(k) else { continue };
-                    let crop = page.crop(line);
-                    for y in 0..REC_HEIGHT {
-                        let Some(src) = crop.get(y * line.rw..(y + 1) * line.rw) else { continue };
-                        for c in 0..3 {
-                            let at = (slot * 3 + c) * plane + y * bw;
-                            if let Some(dst) = input.get_mut(at..at + line.rw) {
-                                dst.copy_from_slice(src);
-                            }
+        for (batch, bw) in batches(&widths, on_gpu) {
+            let batch = batch.as_slice();
+            let n = batch.len();
+            let plane = REC_HEIGHT * bw;
+            let mut input = vec![0.0f32; n * 3 * plane];
+            for (slot, &k) in batch.iter().enumerate() {
+                let Some(line) = lines.get(k) else { continue };
+                let crop = page.crop(line);
+                for y in 0..REC_HEIGHT {
+                    let Some(src) = crop.get(y * line.rw..(y + 1) * line.rw) else { continue };
+                    for c in 0..3 {
+                        let at = (slot * 3 + c) * plane + y * bw;
+                        if let Some(dst) = input.get_mut(at..at + line.rw) {
+                            dst.copy_from_slice(src);
                         }
                     }
                 }
-                let shape4 = [n, 3, REC_HEIGHT, bw];
-                let (shape, best) = self.exec(Net::Rec, notes, |net, gpu| {
-                    let out = net.run_best(shape4, input.clone())?;
-                    if gpu { sane_best(out) } else { Ok(out) }
-                })?;
-                let (steps, classes) = match shape.as_slice() {
-                    [b, t, c] if *b == n && *t > 0 && *c > 0 && b.checked_mul(*t) == Some(best.len()) => (*t, *c),
-                    other => return Err(recognize(format!("unexpected recognition output shape {other:?} for {} rows", best.len()))),
-                };
-                for (slot, &k) in batch.iter().enumerate() {
-                    let seq =
-                        best.get(slot * steps..(slot + 1) * steps).ok_or_else(|| recognize("the recognition output is shorter than its shape"))?;
-                    let rw = lines.get(k).map_or(bw, |l| l.rw);
-                    if let Some(o) = out.get_mut(k) {
-                        *o = decode(&self.dict, seq, classes, bw as f32 / steps as f32, rw as f32)?;
-                    }
+            }
+            let shape4 = [n, 3, REC_HEIGHT, bw];
+            let (shape, best) = self.exec(Net::Rec, notes, |net, gpu| {
+                let out = net.run_best(shape4, input.clone())?;
+                if gpu { sane_best(out) } else { Ok(out) }
+            })?;
+            let (steps, classes) = match shape.as_slice() {
+                [b, t, c] if *b == n && *t > 0 && *c > 0 && b.checked_mul(*t) == Some(best.len()) => (*t, *c),
+                other => return Err(recognize(format!("unexpected recognition output shape {other:?} for {} rows", best.len()))),
+            };
+            for (slot, &k) in batch.iter().enumerate() {
+                let seq = best.get(slot * steps..(slot + 1) * steps).ok_or_else(|| recognize("the recognition output is shorter than its shape"))?;
+                let rw = lines.get(k).map_or(bw, |l| l.rw);
+                if let Some(o) = out.get_mut(k) {
+                    *o = decode(&self.dict, seq, classes, bw as f32 / steps as f32, rw as f32)?;
                 }
             }
         }
@@ -800,6 +810,37 @@ struct Pending {
     b: TextBox,
     turned: bool,
     rw: usize,
+}
+
+/// The recogniser's batches for lines `widths` px wide: each line's index, and the width the
+/// batch is padded to. Lines go in order of width.
+///
+/// - `bucketed` (the GPU): every line of a batch shares its [`bucket`], so the inputs come in a
+///   few sizes and the GPU reuses its plan for each. A batch holds up to [`REC_GPU_BATCH`]
+///   lines and [`REC_GPU_COLUMNS`] columns.
+/// - Otherwise (the CPU, which plans nothing ahead): up to [`REC_BATCH`] lines, padded to
+///   the widest and [`REC_MARGIN`] more, rounded up to [`REC_STEP`]. On 40 catalogue pages the
+///   buckets made the input 161% of the lines' width and this makes it 135%, reading as well
+///   (docs/ocr-ppocr.ja.md §5.7). Padding costs the CPU as much as text does.
+fn batches(widths: &[usize], bucketed: bool) -> Vec<(Vec<usize>, usize)> {
+    let mut order: Vec<usize> = (0..widths.len()).collect();
+    let width = |i: usize| widths.get(i).copied().unwrap_or(0);
+    order.sort_by_key(|&i| (bucket(width(i)), width(i)));
+    let mut out = Vec::new();
+    let mut push = |chunk: &[usize]| {
+        let widest = chunk.iter().map(|&i| width(i)).max().unwrap_or(0);
+        let bw = if bucketed { bucket(widest) } else { widest.saturating_add(REC_MARGIN).div_ceil(REC_STEP).max(1).saturating_mul(REC_STEP) };
+        out.push((chunk.to_vec(), bw));
+    };
+    if bucketed {
+        for group in order.chunk_by(|&a, &b| bucket(width(a)) == bucket(width(b))) {
+            let per = group.first().map_or(1, |&i| (REC_GPU_COLUMNS / bucket(width(i))).clamp(1, REC_GPU_BATCH));
+            group.chunks(per).for_each(&mut push);
+        }
+    } else {
+        order.chunks(REC_BATCH).for_each(&mut push);
+    }
+    out
 }
 
 /// The padded recogniser width for a line `rw` px wide.
@@ -1407,6 +1448,68 @@ mod tests {
         let (lines, notes) = ocr.read_noted(&white(320, 64), None).unwrap();
         assert_eq!(ocr.backend(), "rten", "the GPU failed on its second run");
         assert_eq!(text(&lines), "日本", "the CPU fallback finds the line: {notes:?}");
+    }
+
+    /// A recogniser that notes the width of every input it is given, then reads 日本.
+    fn rec_noting(widths: std::sync::Arc<Mutex<Vec<usize>>>) -> Box<dyn Network> {
+        let inner = rec_reading(vec![1, 0, 2, 0], 8);
+        fixed(move |shape| {
+            widths.lock().unwrap().push(shape[3]);
+            inner.run(shape, vec![0.0; shape.iter().product()]).unwrap()
+        })
+    }
+
+    /// The CPU pads a batch only to its widest line; the GPU pads to the width buckets it
+    /// keeps plans for. Both read every line once.
+    #[test]
+    fn the_cpu_pads_lines_only_as_wide_as_the_batch_needs() {
+        let boxes = vec![[100, 120, 1500, 200], [100, 400, 700, 480]];
+        let cpu_widths = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let cpu = PpOcr::with_networks(det_marking(boxes.clone()), rec_noting(cpu_widths.clone()), YML, PPOCR_ID).unwrap();
+        assert_eq!(text(&cpu.read(&white(320, 320), None).unwrap()), "日本/日本");
+        let cpu_widths = cpu_widths.lock().unwrap().clone();
+        assert!(!cpu_widths.is_empty() && cpu_widths.iter().all(|w| w % REC_STEP == 0 && w % REC_BUCKET != 0), "{cpu_widths:?}");
+
+        let gpu_widths = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let gpu = PpOcr::with_networks(det_marking(boxes.clone()), rec_reading(vec![1, 0, 2, 0], 8), YML, PPOCR_ID).unwrap().with_gpu(
+            det_marking(boxes),
+            rec_noting(gpu_widths.clone()),
+            "test GPU".into(),
+        );
+        assert_eq!(text(&gpu.read(&white(320, 320), None).unwrap()), "日本/日本");
+        let gpu_widths = gpu_widths.lock().unwrap().clone();
+        assert!(!gpu_widths.is_empty() && gpu_widths.iter().all(|w| w % REC_BUCKET == 0), "{gpu_widths:?}");
+    }
+
+    /// Batches hold every line once, in order of width, padded to their widest line: on the
+    /// CPU at most [`REC_BATCH`] lines, with the margin, rounded up to the stride; on the GPU
+    /// at most [`REC_GPU_BATCH`] lines and [`REC_GPU_COLUMNS`] columns (or one line), sharing
+    /// a bucket.
+    #[test]
+    fn batches_cover_every_line_once() {
+        let widths: Vec<usize> = (0..400).map(|i| 16 + (i * 97) % 3184).chain([3200, 3200, 16, 17]).chain([150; 70]).collect();
+        for bucketed in [false, true] {
+            let b = batches(&widths, bucketed);
+            let mut seen: Vec<usize> = b.iter().flat_map(|(ix, _)| ix.iter().copied()).collect();
+            seen.sort();
+            assert_eq!(seen, (0..widths.len()).collect::<Vec<_>>());
+            for (ix, bw) in &b {
+                assert!(!ix.is_empty());
+                let widest = ix.iter().map(|&i| widths[i]).max().unwrap();
+                if bucketed {
+                    assert!(ix.iter().all(|&i| bucket(widths[i]) == *bw), "{ix:?} {bw}");
+                    assert!(ix.len() <= REC_GPU_BATCH && (ix.len() == 1 || ix.len() * bw <= REC_GPU_COLUMNS), "{} x {bw}", ix.len());
+                } else {
+                    assert!(ix.len() <= REC_BATCH);
+                    assert!(*bw >= widest + REC_MARGIN && *bw < widest + REC_MARGIN + REC_STEP && bw % REC_STEP == 0, "{widest} {bw}");
+                }
+            }
+        }
+        // Seventy narrow lines of one bucket take two runs on the GPU and nine on the CPU.
+        let narrow = [150; 70];
+        assert_eq!(batches(&narrow, true).iter().map(|(ix, _)| ix.len()).collect::<Vec<_>>(), [REC_GPU_BATCH, 70 - REC_GPU_BATCH]);
+        assert_eq!(batches(&narrow, false).len(), 70usize.div_ceil(REC_BATCH));
+        assert!(batches(&[], false).is_empty() && batches(&[], true).is_empty());
     }
 
     /// A factory that cannot make the networks leaves the reader on the CPU, saying why.
