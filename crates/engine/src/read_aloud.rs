@@ -256,6 +256,10 @@ fn synthesize_with(
         let Some(bytes) = audio.bytes(&never)? else { break };
         joined.push(&bytes)?;
     }
+    // A voice named for a language it cannot speak answers with a file that has no samples.
+    if joined.is_silent() {
+        return Err("the voice made no sound from this text: choose a voice for its language".into());
+    }
     joined.finish()
 }
 

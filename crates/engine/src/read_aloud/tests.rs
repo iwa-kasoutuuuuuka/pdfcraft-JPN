@@ -161,13 +161,18 @@ fn unsupported_off_windows() {
     assert_eq!(synthesize_wav(&mut it, &SpeechOptions::default(), &mut |_, _| true).err().as_deref(), Some(UNSUPPORTED));
 }
 
-/// On Windows with a voice installed: a Japanese passage becomes WAV audio (no sound is played).
+/// Whether the Japanese passages of the tests below can be spoken here.
+#[cfg(windows)]
+fn has_japanese_voice() -> bool {
+    voices().unwrap_or_default().iter().any(|v| v.language.starts_with("ja"))
+}
+
+/// On Windows with a Japanese voice installed: a Japanese passage becomes WAV audio (no sound is played).
 #[cfg(windows)]
 #[test]
 fn windows_speaks_into_a_wav_file() {
-    let voices = voices().unwrap_or_default();
-    if voices.is_empty() {
-        eprintln!("skipping: no Windows speech voice installed");
+    if !has_japanese_voice() {
+        eprintln!("skipping: no Japanese Windows speech voice installed");
         return;
     }
     let mut passages = vec![Passage { page: 0, text: "東京で会う。".into() }, Passage { page: 1, text: "Hello.".into() }].into_iter();
@@ -192,8 +197,8 @@ fn windows_speaks_into_a_wav_file() {
 #[cfg(windows)]
 #[test]
 fn windows_reader_plays_pauses_and_stops() {
-    if voices().unwrap_or_default().is_empty() {
-        eprintln!("skipping: no Windows speech voice installed");
+    if !has_japanese_voice() {
+        eprintln!("skipping: no Japanese Windows speech voice installed");
         return;
     }
     let silent = SpeechOptions { volume: 0.0, rate: 3.0, ..SpeechOptions::default() };

@@ -19,6 +19,11 @@ const MAX_PASSAGE_AUDIO: u64 = 64 << 20;
 #[cfg(windows)]
 const MAX_VOICES: usize = 256;
 
+/// What reading Japanese says with no Japanese voice. The other voices make no sound from it, so
+/// going on would leave a silent recording that looks like a success.
+#[cfg(windows)]
+const NO_JAPANESE_VOICE: &str = "Windows has no Japanese speech voice: add one in Settings ▸ Time & language ▸ Speech";
+
 /// Whether `text` is mostly Japanese (kana and kanji), so a Japanese voice should read it.
 pub fn japanese(text: &str) -> bool {
     let (mut ja, mut other) = (0usize, 0usize);
@@ -195,10 +200,11 @@ mod imp {
             if self.current.starts_with("ja") == want_ja {
                 return Ok(());
             }
-            let pick = if want_ja { self.voices.iter().find(|v| v.Language().is_ok_and(|l| l.to_string().starts_with("ja"))) } else { None };
-            let voice = match pick {
-                Some(v) => v.clone(),
-                None => SpeechSynthesizer::DefaultVoice().map_err(fail)?,
+            let voice = if want_ja {
+                let japanese = self.voices.iter().find(|v| v.Language().is_ok_and(|l| l.to_string().starts_with("ja")));
+                japanese.ok_or(super::NO_JAPANESE_VOICE)?.clone()
+            } else {
+                SpeechSynthesizer::DefaultVoice().map_err(fail)?
             };
             self.synth.SetVoice(&voice).map_err(fail)?;
             self.current = voice.Language().map(|l| l.to_string()).unwrap_or_default();

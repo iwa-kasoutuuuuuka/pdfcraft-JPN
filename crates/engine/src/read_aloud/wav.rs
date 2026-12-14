@@ -98,6 +98,11 @@ impl Joiner {
         self.fmt.is_none()
     }
 
+    /// Whether what was pushed has no samples at all: it would play as nothing.
+    pub fn is_silent(&self) -> bool {
+        self.fmt.is_some() && self.data.is_empty()
+    }
+
     /// The joined file; `None` when nothing was pushed.
     pub fn finish(self) -> Result<Option<Vec<u8>>, String> {
         match self.fmt {

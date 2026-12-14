@@ -137,7 +137,7 @@ fn read_aloud_save_writes_a_wav_file() {
         }
     }
     assert!(!dir.join("speech.wav").exists());
-    let has_voice = ok(&mut a, "read_aloud_voices", json!({}))["voices"].as_array().is_some_and(|v| !v.is_empty());
+    let voices = ok(&mut a, "read_aloud_voices", json!({}))["voices"].as_array().cloned().unwrap_or_default();
     let result = a.call("read_aloud_save", &json!({ "doc": doc, "path": "speech.wav", "pages": [1], "rate": 2 }));
     if !cfg!(windows) {
         match result {
@@ -146,8 +146,17 @@ fn read_aloud_save_writes_a_wav_file() {
         }
         return;
     }
-    if !has_voice {
+    if voices.is_empty() {
         eprintln!("skipping: no Windows speech voice installed");
+        return;
+    }
+    // The page is Japanese: with no Japanese voice it is refused, not saved as silence.
+    if !voices.iter().any(|v| v["language"].as_str().is_some_and(|l| l.starts_with("ja"))) {
+        match result {
+            Err(ToolError::Failed(m)) => assert!(m.contains("Japanese speech voice"), "{m}"),
+            other => panic!("expected a failure with no Japanese voice, got {other:?}"),
+        }
+        assert!(!dir.join("speech.wav").exists());
         return;
     }
     let saved = match result {
