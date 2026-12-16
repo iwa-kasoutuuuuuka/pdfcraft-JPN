@@ -156,6 +156,12 @@ fn is_pdf(path: &Path) -> bool {
 /// The PDFs of the folder, sorted, with the limits applied. `skip` is a folder whose contents are
 /// left out (the output folder when it lies inside the input).
 pub fn discover(folder: &Path, recursive: bool, skip: Option<&Path>, options: &FolderOptions) -> Result<Vec<Found>, String> {
+    discover_within(folder, recursive, skip, options.max_files, options.max_total_bytes)
+}
+
+/// [`discover`] with the file count and total size limits given directly, for the other tools that
+/// walk a folder of PDFs (folder search). The depth and entry limits are the same.
+pub fn discover_within(folder: &Path, recursive: bool, skip: Option<&Path>, max_files: usize, max_total_bytes: u64) -> Result<Vec<Found>, String> {
     let meta = std::fs::symlink_metadata(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     if is_link(&meta) || !meta.is_dir() {
         return Err(format!("{} is not a folder", folder.display()));
@@ -186,10 +192,10 @@ pub fn discover(folder: &Path, recursive: bool, skip: Option<&Path>, options: &F
                 }
             } else if meta.is_file() && is_pdf(&path) {
                 total = total.saturating_add(meta.len());
-                if found.len() >= options.max_files {
+                if found.len() >= max_files {
                     return Err(format!(
                         "the folder holds more than {} PDF files, the most one run takes; choose a smaller folder{}",
-                        options.max_files,
+                        max_files,
                         if recursive { " or turn off subfolders" } else { "" }
                     ));
                 }
@@ -197,11 +203,11 @@ pub fn discover(folder: &Path, recursive: bool, skip: Option<&Path>, options: &F
             }
         }
     }
-    if total > options.max_total_bytes {
+    if total > max_total_bytes {
         return Err(format!(
             "the PDF files add up to {} MiB, more than the {} MiB one run takes; choose a smaller folder",
             total / (1024 * 1024),
-            options.max_total_bytes / (1024 * 1024)
+            max_total_bytes / (1024 * 1024)
         ));
     }
     found.sort_by(|a, b| a.relative.cmp(&b.relative));

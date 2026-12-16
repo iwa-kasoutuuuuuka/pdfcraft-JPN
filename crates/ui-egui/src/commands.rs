@@ -103,6 +103,7 @@ impl PdfCraftApp {
                 "comment.paste" => self.comment_clipboard.is_some(),
                 "view.previous_view" => self.active.and_then(|i| self.views.get(i)).is_some_and(|v| !v.back.is_empty()),
                 "view.next_view" => self.active.and_then(|i| self.views.get(i)).is_some_and(|v| !v.forward.is_empty()),
+                id if crate::read_aloud_ui::is_read_aloud(id) => self.read_aloud_enabled(id),
                 _ => true,
             }
     }
@@ -127,6 +128,9 @@ impl PdfCraftApp {
 
     /// Why the command can't run right now, for the user.
     fn disabled_reason(&self, spec: &CommandSpec) -> String {
+        if let Some(why) = self.read_aloud_disabled_reason(spec.id) {
+            return why;
+        }
         match spec.needs {
             commands::Needs::Undo => tl!("Nothing to undo").to_string(),
             commands::Needs::Redo => tl!("Nothing to redo").to_string(),
@@ -170,6 +174,9 @@ impl PdfCraftApp {
             let why = self.disabled_reason(spec);
             self.notify(why);
             return false;
+        }
+        if self.run_read_aloud_command(id).is_some() {
+            return true;
         }
         let active = self.active;
         let targets = active.map(|i| self.views[i].target_pages()).unwrap_or_default();
@@ -255,6 +262,12 @@ impl PdfCraftApp {
             "create.multiple" => self.create_multiple_dialog(),
             "create.multiple_separate" => self.create_multiple_separate_dialog(),
             "create.images" => self.create_from_images_dialog(),
+            #[cfg(not(target_arch = "wasm32"))]
+            "create.scanner" => self.open_scanner_dialog(false),
+            #[cfg(not(target_arch = "wasm32"))]
+            "page.insert_scanner" => self.open_scanner_dialog(true),
+            #[cfg(target_arch = "wasm32")]
+            "create.scanner" | "page.insert_scanner" => self.notify_tr("Scanning isn't available in the web version"),
             "create.clipboard" => self.create_from_clipboard(),
             "create.vertical" => self.create_vertical_dialog(),
             "optimize.reduce" => self.reduce_file_size(),
@@ -455,6 +468,11 @@ impl PdfCraftApp {
                 self.dialog = Some(Dialog::RotatePages);
             }
             "page.split" => self.dialog = Some(Dialog::Split),
+            "page.find_blank" => self.dialog = Some(Dialog::BlankPages),
+            "page.separator_sheet" => {
+                self.blank_pages.mode = crate::blank_pages_ui::FindMode::Qr;
+                self.dialog = Some(Dialog::BlankPages);
+            }
             _ => return None,
         }
         Some(true)
@@ -542,8 +560,24 @@ impl PdfCraftApp {
             "ocr.recognize" => self.dialog = Some(Dialog::RecognizeText),
             "ocr.enhance" => self.dialog = Some(Dialog::EnhanceScan),
             "ocr.export_text" => self.dialog = Some(Dialog::ExportOcrText),
-            "ocr.export_tables_csv" => self.dialog = Some(Dialog::ExportTablesCsv),
+            "ocr.export_tables_csv" | "ocr.export_tables_xlsx" => {
+                self.table_csv_draft.format =
+                    if id == "ocr.export_tables_xlsx" { crate::table_csv_ui::TableFormat::Xlsx } else { crate::table_csv_ui::TableFormat::Csv };
+                self.dialog = Some(Dialog::ExportTablesCsv);
+            }
             "ocr.folder" => self.dialog = Some(Dialog::OcrFolder),
+            "redact.folder" => self.dialog = Some(Dialog::RedactFolder),
+            "edit.search_folder" => {
+                // Carry over what the document's search holds, when the folder search has nothing yet.
+                if self.folder_search.query.is_empty()
+                    && let Some(query) = self.active.and_then(|i| self.views.get(i)).and_then(|v| v.find.as_ref()).map(|f| f.query.trim().to_string())
+                {
+                    self.folder_search.query = query;
+                }
+                self.folder_search.focus = true;
+                self.dialog = Some(Dialog::SearchFolder);
+            }
+            "ocr.name_invoices" => self.dialog = Some(Dialog::NameInvoices),
             "ocr.recognize_batch" => self.ocr_files_dialog(),
             "ocr.correct" => self.ocr_verify.open = true,
             "edit.edit_text" => {

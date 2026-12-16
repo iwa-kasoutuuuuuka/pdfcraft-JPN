@@ -187,8 +187,18 @@ pub enum Dialog {
     ExportOcrText,
     /// Scan & OCR ▸ Export tables to CSV.
     ExportTablesCsv,
+    /// Organize pages ▸ Blank pages and separator sheets.
+    BlankPages,
     /// Scan & OCR ▸ OCR a folder.
     OcrFolder,
+    /// Protect ▸ Redact a folder (personal information, report then confirmed copies).
+    RedactFolder,
+    /// Edit ▸ Search a folder.
+    SearchFolder,
+    /// Create ▸ Scanner, Insert pages from scanner.
+    Scanner,
+    /// Scan & OCR ▸ Name invoices and receipts (帳票のファイル名づけ).
+    NameInvoices,
     /// The JavaScript console (⌘J).
     JsConsole,
     /// Document JavaScripts.

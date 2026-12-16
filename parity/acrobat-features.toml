@@ -1487,11 +1487,11 @@ title = "Search all PDFs in a folder"
 area = "B"
 tier = "P1"
 milestone = "M12"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["edit.search_folder"]
+tools = ["folder_search"]
+evidence = ["crates/engine/src/folder_search/tests.rs::japanese_variants_match_across_files_when_asked", "crates/engine/src/folder_search/tests.rs::damaged_locked_and_scanned_files_are_reported_and_the_rest_searched", "crates/engine/src/folder_search/tests.rs::results_stop_at_the_limit_and_a_stop_ends_the_search", "crates/automation/tests/it/folder_search.rs::folder_search_finds_japanese_variants_across_files_and_reports_the_rest", "crates/ui-egui/tests/it/folder_search.rs::search_a_folder_lists_matches_and_a_click_opens_the_page"]
+notes = "PdfCraft-JPN. Edit ▸ Search a folder (also from the Search panel) and folder_search: every match in the page text of the PDFs of a folder, subfolders optional, with file, page and the text around it; a click opens the file at that page. Matching is the find bar's, with Japanese notation variants (width, hiragana/katakana, old/new kanji) ignored by default. Runs on a worker with progress and Stop, reads the files only; damaged files fail alone, password-protected ones are skipped, scans with no text are counted with a pointer to OCR a folder. Bounded: 1000 PDFs, 4 GiB in all, 256 MiB a file, 10000 results. Not yet: Acrobat's other search scopes (an index, a PDF portfolio, bookmarks, comments), boolean/proximity search, or searching password-protected files after asking for the password; the found text is not highlighted in the opened file."
 
 [[feature]]
 id = "view.search-boolean"
@@ -2815,11 +2815,11 @@ title = "Insert pages from a scanner"
 area = "D"
 tier = "P2"
 milestone = "M14"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["page.insert_scanner"]
+tools = ["page_insert_scan"]
+evidence = ["crates/automation/tests/it/scanner.rs::scanned_pages_are_inserted_and_undo_removes_them", "crates/automation/tests/it/scanner.rs::bad_arguments_never_reach_the_scanner"]
+notes = "pdfcraft-JPN. Windows only, through Windows.Devices.Scanners (WIA) in the windows crate's safe projection (crates/engine/src/scanner/winrt.rs). Organize ▸ Insert pages from scanner: the same dialog as Create ▸ Scanner; the scanned pages go after the selection as one undo step. Tested with a fake scanner only; not yet tried with a real scanner. Missing: preview, scan region, scanning more pages into the same insert, TWAIN, macOS and Linux."
 
 [[feature]]
 id = "organize.insert-from-web"
@@ -2976,6 +2976,30 @@ commands = ["page.split"]
 tools = ["doc_split"]
 evidence = ["crates/ui-egui/tests/it/editing.rs::split_dialog_writes_one_file_per_part", "crates/organize/src/tests.rs::split_ranges_cover_every_page_once", "crates/organize/src/tests.rs::split_produces_standalone_documents_with_metadata", "crates/organize/src/tests.rs::extract_and_split_keep_the_pdfx_output_intent_and_identification"]
 notes = "Each part carries the PDF/X output intent and identification (#263), as Extract does."
+
+[[feature]]
+id = "organize.blank-pages"
+title = "Find blank pages in scans, confirm them on thumbnails, delete or split at them"
+area = "D"
+tier = "P2"
+milestone = "M4"
+status = "shipped"
+commands = ["page.find_blank"]
+tools = ["page_find_blank", "doc_split", "page_delete"]
+evidence = ["crates/engine/src/page_separators/tests.rs::blank_pages_are_found_and_page_numbers_seals_and_text_are_not_blank", "crates/automation/tests/it/page_separators.rs::blank_pages_are_found_without_changes_and_split_at_or_deleted", "crates/ui-egui/tests/it/blank_pages.rs::blank_pages_are_shown_then_deleted_or_split_at_only_when_asked"]
+notes = "pdfcraft-JPN extra (no Acrobat command of its own). Organize pages > Blank pages. A page with text is never blank; otherwise it is drawn at 150 dpi (comments and stamps included), cleaned as Enhance scanned file cleans a scan so grey paper and show-through (裏写り) turn white, edges (default 5 mm) and specks under about 0.3 mm² are ignored, and it is blank when the ink left is at most a tolerance (default 10 ppm of the area). Page numbers alone, seals and dark pages are not blank. Candidates are shown as thumbnails with check boxes; nothing is deleted until the user deletes the checked pages (one undoable step) or splits at them (separators left out). Thresholds are tuned on synthetic scans only, not on a corpus of real scans."
+
+[[feature]]
+id = "organize.qr-separator-split"
+title = "Split a scanned batch at QR separator sheets, and create the sheets"
+area = "D"
+tier = "P2"
+milestone = "M4"
+status = "partial"
+commands = ["page.find_blank", "page.separator_sheet"]
+tools = ["page_find_separators", "doc_split", "separator_sheet_create"]
+evidence = ["crates/engine/src/page_separators/tests.rs::separator_sheets_are_read_back_with_their_names", "crates/automation/tests/it/page_separators.rs::qr_separator_sheets_split_a_batch_and_name_the_parts", "crates/ui-egui/tests/it/blank_pages.rs::a_separator_sheet_is_made_and_opened_without_a_document"]
+notes = "pdfcraft-JPN extra. Sheets carry a QR code PDFCRAFT-SEPARATOR[:name] (qrcodegen, MIT) read back with quircs (MIT); other QR codes are ignored. Parts after a named sheet are named after it; the sheets are left out. Partial: the sheet's label is Helvetica, so a Japanese name is in the code only; read back only from PDF-drawn sheets in tests, never from a printed and scanned sheet; codes much smaller than about 15 mm may not be read at 150 dpi."
 
 [[feature]]
 id = "organize.split-before-pages"
@@ -5916,11 +5940,11 @@ title = "Search and redact across a folder"
 area = "G"
 tier = "P2"
 milestone = "M13"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["redact.folder"]
+tools = ["redact_folder_scan", "redact_folder_apply"]
+evidence = ["crates/automation/tests/it/redact_folder.rs::redact_folder_scans_reports_and_redacts_only_confirmed_hits_into_copies", "crates/engine/src/redact_folder/tests.rs::confirmed_hits_are_redacted_into_checked_copies_and_the_originals_stay", "crates/engine/src/redact_folder/tests.rs::the_csv_report_is_safe_for_a_spreadsheet_and_masks_by_default", "crates/ui-egui/tests/it/redact_folder.rs::redact_a_folder_scans_then_redacts_only_the_checked_hit_into_a_copy"]
+notes = "Protect > Redact a folder (PdfCraft-JPN). Searches only for personal information as written in Japan (the categories of redact_find_pii), not for any text or pattern as Acrobat's multi-file search and redact does. Stage 1 reports the hits (masked by default; CSV with BOM, CRLF, formulas defused) and changes nothing; stage 2 redacts only the hits the person checked into copies in another folder, never touching the originals or replacing a file, and writes a copy only after it reopens, passes the redaction audit with no finding, holds the removed text in no bookmark, attachment, comment or metadata, and no longer shows the values; otherwise the file is reported as failed. Text in images and text OCR misread is not detected, which the dialog and the report say. Discovery limits are OCR a folder's (1000 PDFs, 256 MiB per file, 4 GiB in all); hit ids carry a hash of the file, so a file changed after the scan is refused."
 
 [[feature]]
 id = "protect.redaction-properties"
@@ -7016,11 +7040,11 @@ title = "Scan from TWAIN/WIA/ICA/SANE scanners"
 area = "I"
 tier = "P2"
 milestone = "M14"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["create.scanner"]
+tools = ["scanner_list", "scan_create"]
+evidence = ["crates/engine/src/scanner/tests.rs::a_scan_becomes_a_pdf_with_one_page_per_image_at_the_scan_resolution", "crates/engine/src/scanner/tests.rs::cancelling_discards_the_pages_and_the_folder", "crates/engine/src/scanner/tests.rs::files_outside_the_scan_folder_are_not_read", "crates/automation/tests/it/scanner.rs::a_scan_becomes_a_new_document_one_page_per_image", "crates/automation/tests/it/scanner.rs::scanning_is_off_until_the_host_allows_it"]
+notes = "pdfcraft-JPN. WIA on Windows only, through Windows.Devices.Scanners in the windows crate's safe projection (no unsafe, no TWAIN). Create ▸ Scanner lists the scanners on opening (it never feeds paper) and scans only when Scan is pressed: scanner, source (automatic, flatbed, feeder), 150 to 600 dpi, colour, greyscale or black and white, both sides on a duplex feeder; runs off the interface thread with the page count and Stop. Pages are scanned into a private temporary folder that is removed afterwards, read back bounded (500 pages, 256 MB a page, 2 GB a scan) and made one page per image at the scan's resolution. The automation tools scan only when pdfcraft-cli runs with --scanner. Tested with a fake scanner; listing was checked on a Windows 11 machine with no scanner attached; not yet tried with a real scanner. Missing: preview and scan region, scan presets, TWAIN, ICA (macOS) and SANE (Linux)."
 
 [[feature]]
 id = "ocr.scan-presets"
@@ -7320,11 +7344,11 @@ title = "Export to Excel (.xlsx) with table detection"
 area = "J"
 tier = "P1"
 milestone = "M10"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["ocr.export_tables_xlsx"]
+tools = ["export_tables_xlsx"]
+evidence = ["crates/automation/tests/it/table_xlsx.rs::export_tables_xlsx_writes_a_sheet_per_table_with_text_cells_and_optional_numbers", "crates/export/src/xlsx.rs::cells_are_text_by_default_so_leading_zeros_and_formulas_stay_as_written", "crates/export/src/xlsx.rs::sheet_names_lose_forbidden_characters_and_become_unique"]
+notes = "Scan & OCR > Export tables to Excel. The tables found as for CSV (ocr.export-tables-csv; optional OCR first on a scratch copy) go into one workbook, one sheet per table named p<page>_t<n>. Cells are text (number format @) by default so leading zeros stay; plain numbers can be converted on request; no cell is ever a formula; XML-invalid characters dropped, _xHHHH_ escaped, sheet names cleaned and made unique. Partial: only detected tables are exported, not the page's other text, and no cell formatting, merged cells or images are carried over."
 
 [[feature]]
 id = "create.export-pptx"
@@ -9402,11 +9426,11 @@ title = "Read out loud (platform TTS)"
 area = "M"
 tier = "P2"
 milestone = "M12"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["a11y.read_aloud_page", "a11y.read_aloud_to_end", "a11y.read_aloud_selection", "a11y.read_aloud_pause", "a11y.read_aloud_stop"]
+tools = ["read_aloud_text", "read_aloud_save"]
+evidence = ["crates/automation/tests/it/read_aloud.rs::read_aloud_text_leaves_out_ruby_and_follows_the_reading_order", "crates/automation/tests/it/read_aloud.rs::read_aloud_save_writes_a_wav_file", "crates/engine/src/read_aloud/tests.rs::horizontal_ruby_is_not_read_twice", "crates/engine/src/read_aloud/tests.rs::vertical_ruby_is_not_read_twice", "crates/engine/src/read_aloud/tests.rs::windows_reader_plays_pauses_and_stops"]
+notes = "pdfcraft-JPN. Windows only (Windows.Media.SpeechSynthesis and MediaPlayer through the windows crate's safe projections); the View ▸ Read Out Loud menu and its commands are hidden elsewhere, and read_aloud_save fails saying so. This page, from this page to the end, or the selection; pause/resume and stop from a bar at the foot of the window. The text is the extracted text in its reading order (縦書き columns right to left) as paragraphs, cut at sentence ends; ruby (small kana beside the kanji it reads, as word processors draw it) is left out by position, and ruby PdfCraft draws is not text. Missing against Acrobat: macOS and Linux voices, highlighting or following the words being read, reading the tag tree's order or /Alt and /ActualText of figures, scanned pages without OCR (nothing to read). Ruby in a tag tree's /Ruby /RT elements is not used; ruby found by position can miss unusual layouts. Not tried against real-world documents."
 
 [[feature]]
 id = "a11y.read-aloud-options"
@@ -9414,11 +9438,11 @@ title = "Read-aloud voice, pitch and speed"
 area = "M"
 tier = "P2"
 milestone = "M12"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["a11y.read_aloud_options"]
+tools = ["read_aloud_voices", "read_aloud_save"]
+evidence = ["crates/automation/tests/it/read_aloud.rs::read_aloud_voices_say_where_they_are", "crates/engine/src/read_aloud/tests.rs::options_are_checked", "crates/engine/src/read_aloud/tests.rs::windows_speaks_into_a_wav_file"]
+notes = "pdfcraft-JPN. Windows only. Reading options: the installed voice (or automatic: a Japanese voice for Japanese text, the default voice otherwise), speed 0.5 to 3, pitch 0 to 2, volume 0 to 1; read_aloud_save takes the same. Applies from the next reading; not remembered between sessions."
 
 [[feature]]
 id = "a11y.replace-page-colors"
@@ -10551,6 +10575,18 @@ commands = ["edit.convert_dates"]
 tools = ["dates_find_ja", "dates_convert_ja"]
 evidence = ["crates/engine/src/era_dates/tests.rs::era_boundaries_are_exact", "crates/engine/src/era_dates/tests.rs::phone_numbers_and_digit_runs_are_not_dates", "crates/engine/src/era_dates/tests.rs::full_width_digits_are_read_and_kept", "crates/automation/tests/it/era_dates.rs::dates_find_ja_lists_dates_in_page_text_comments_and_fields", "crates/automation/tests/it/era_dates.rs::dates_convert_ja_replaces_page_text_comments_and_fields_in_one_undo_step", "crates/ui-egui/tests/it/era_dates.rs::convert_dates_dialog_converts_the_checked_dates_to_the_chosen_calendar"]
 notes = "PdfCraft-JPN addition, not an Acrobat feature. Finds era dates (令和6年5月1日, 令和元年, R6.5.1, H31/4/30) and Western dates (2024年5月1日, 2024/5/1, 2024-05-01, 2024.5.1) in page text, comment text and text field values, full-width digits included; phone numbers and digit runs are not dates. Era days are exact (平成31年5月1日 is flagged, never converted). Converts in kanji style with 元年 as one undo step. Page text goes through the Edit text line rewrite, tried on a copy first; a line the rewrite refuses or that would not read back is reported and left unchanged. Fields with a date or number format script are left alone."
+
+[[feature]]
+id = "ocr.name-invoices"
+title = "Name invoices and receipts by date, counterparty and total, with an index (帳票のファイル名づけと索引簿)"
+area = "I"
+tier = "P2"
+milestone = "M10"
+status = "partial"
+commands = ["ocr.name_invoices"]
+tools = ["docs_extract_fields", "docs_rename_apply"]
+evidence = ["crates/engine/src/filing/tests.rs::the_labelled_issue_date_wins_and_due_dates_are_never_taken", "crates/engine/src/filing/tests.rs::the_total_comes_from_the_most_telling_label", "crates/engine/src/filing/tests.rs::registered_companies_come_first_and_the_addressee_is_never_the_counterparty", "crates/engine/src/filing/tests.rs::names_are_safe_on_windows_and_never_too_long", "crates/engine/src/filing/tests.rs::apply_copies_under_new_names_and_never_touches_or_replaces_a_file", "crates/engine/src/filing/tests.rs::accuracy_on_synthetic_invoices", "crates/automation/tests/it/filing.rs::docs_extract_fields_reads_the_fields_and_leaves_unread_ones_empty", "crates/automation/tests/it/filing.rs::docs_rename_apply_copies_under_new_names_with_an_index_and_never_replaces", "crates/ui-egui/tests/it/filing.rs::name_invoices_reads_lets_the_user_correct_and_copies_under_new_names"]
+notes = "PdfCraft-JPN addition, not an Acrobat feature. Scan & OCR > Name invoices and receipts reads the date (era and Western dates; the labelled issue date first, due dates never), the total (ご請求金額, then 合計金額, then 合計; receipts' 金…円也; tax, subtotal and breakdown lines passed over) and the counterparty (the user's registered names first, a legal-form pattern as a marked helper; the addressee and the user's own names never) from each PDF's text, leaving what it cannot read with confidence empty. The user edits the values in a table; Copy writes renamed copies into another folder, never touching the originals or replacing a file (_2, _3, …), with names safe for Windows and short enough for MAX_PATH, and an index CSV (BOM, formula-like cells defused). Measured on synthetic documents only (2026-12-11): 500 generated texts with misreadings, merged columns and issuers without a legal form gave date 99.4% right / 0.6% empty / 0% wrong, total 99.8 / 0.2 / 0, counterparty 99.2 / 0.6 / 0.2 with a registered list and 90.8 / 9.0 / 0.2 from the pattern alone (the wrong one is a deliberately corrupted name); 100 PDFs with a per-word OCR-style text layer gave 99 / 100 / 88% right with none wrong; 20 typeset, rendered and OCR-read scans (ocr_folder, engine auto; the ignored test accuracy_on_scanned_synthetic_invoices) gave 20/20 on all three. Partial: text layers only (scans need OCR a folder first), and not measured on real invoices. It makes no claim about legal record-keeping requirements."
 
 [[feature]]
 id = "ocr.japanese-accuracy"

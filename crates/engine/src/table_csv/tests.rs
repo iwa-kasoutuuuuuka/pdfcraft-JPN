@@ -33,14 +33,14 @@ fn pages_pdf(contents: &[&str]) -> Vec<u8> {
 
 /// A recognised word of `text`, its top-left at (`x`, `top`) from the top of a 300 pt page, 10 pt
 /// a character and 10 pt high.
-fn word(text: &str, x: f64, top: f64) -> PlacedWord {
+pub(crate) fn word(text: &str, x: f64, top: f64) -> PlacedWord {
     let w = 10.0 * text.chars().count() as f64;
     PlacedWord { text: text.into(), origin: [x, 300.0 - top - 10.0], across: [w, 0.0], up: [0.0, 10.0], confidence: None, source: "test".into() }
 }
 
 /// A document whose pages draw `contents` and carry `words` as an invisible recognised text
 /// layer, saved and opened again.
-fn doc(contents: &[&str], words: &[Vec<PlacedWord>]) -> ExportSource {
+pub(crate) fn doc(contents: &[&str], words: &[Vec<PlacedWord>]) -> ExportSource {
     let mut s = Session::new().with_clock(|| 1_700_000_000);
     let id = s.open("t.pdf", None, Arc::new(pages_pdf(contents)), None).unwrap();
     for (page, w) in words.iter().enumerate() {
@@ -54,7 +54,7 @@ fn doc(contents: &[&str], words: &[Vec<PlacedWord>]) -> ExportSource {
     s2.get(id2).unwrap().export_source()
 }
 
-fn japanese_table() -> Vec<PlacedWord> {
+pub(crate) fn japanese_table() -> Vec<PlacedWord> {
     vec![
         word("品名", 20.0, 20.0),
         word("数量", 90.0, 20.0),

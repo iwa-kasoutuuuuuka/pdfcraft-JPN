@@ -12,10 +12,11 @@ use crate::widgets;
 const CONTEXT: usize = 36;
 
 /// Draw the Search panel with its query, options, progress and clickable result excerpts.
-pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, view: &mut DocView, pages: usize) {
+/// Returns true when the reader asked to search a folder instead (Edit ▸ Search a folder).
+pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, view: &mut DocView, pages: usize) -> bool {
     crate::widgets::begin_dialog(ui);
     let searched = view.texts.len() + view.text_failed.len();
-    let Some(find) = view.find.as_mut() else { return };
+    let Some(find) = view.find.as_mut() else { return false };
     find.in_panel = true;
     let l = ui.label(egui::RichText::new(tl!("What word or phrase would you like to search for?")).color(t.text_muted));
     let r = ui
@@ -43,10 +44,12 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, view: &mut DocView, pages: us
             find.case_query.clear();
         }
     });
+    // The same search over every PDF of a folder, in its own dialog.
+    let folder = ui.link(tl!("Search all PDFs in a folder…")).on_hover_text(tl!("Edit ▸ Search a folder")).clicked();
     if find.query != find.case_query {
         view.rerun_find();
     }
-    let Some(find) = view.find.as_ref() else { return };
+    let Some(find) = view.find.as_ref() else { return folder };
     ui.add_space(6.0);
     let status = if find.query.trim().is_empty() {
         String::new()
@@ -104,4 +107,5 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, view: &mut DocView, pages: us
     if let Some(i) = go {
         view.go_to_match(i);
     }
+    folder
 }

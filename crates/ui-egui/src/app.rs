@@ -230,7 +230,13 @@ impl PdfCraftApp {
             ocr_run: None,
             ocr_export_draft: Default::default(),
             table_csv_draft: Default::default(),
+            blank_pages: Default::default(),
             ocr_folder: Default::default(),
+            redact_folder: Default::default(),
+            folder_search: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            scanner: Default::default(),
+            filing: Default::default(),
             ocr_batch: None,
             #[cfg(target_arch = "wasm32")]
             ocr_web_batch: None,
@@ -361,6 +367,7 @@ impl PdfCraftApp {
             number_draft: NumberDraft { from: 1, to: 1, style: pdfcraft_engine::LabelStyle::Decimal, prefix: String::new(), start: 1 },
             word_count_draft: word_count_ui::Draft::default(),
             date_convert_draft: Default::default(),
+            read_aloud: Default::default(),
             printer_marks_draft: Default::default(),
             convert_colours_draft: Default::default(),
             hairlines_draft: Default::default(),
@@ -723,6 +730,7 @@ impl PdfCraftApp {
         self.poll_export();
         self.auto_ocr_scanned_page();
         self.poll_ocr();
+        self.poll_folder_search();
         self.poll_optimize();
         self.poll_scan_clean();
         self.poll_action();
@@ -856,6 +864,7 @@ impl PdfCraftApp {
         self.window_preferences_frame(&ctx);
         self.process_pending_edits();
         palette::show(self, &ctx);
+        read_aloud_ui::show(self, &ctx);
         dialogs::show(self, &ctx);
         self.show_progress(&ctx);
         widgets::toast(self, &ctx);

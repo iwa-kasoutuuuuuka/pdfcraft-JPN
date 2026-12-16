@@ -195,12 +195,15 @@ use widgets::icon_data;
 pub use widgets::icons;
 use workflows::a11y_ui;
 use workflows::actions_ui;
+use workflows::blank_pages_ui;
 use workflows::combine_grid;
 use workflows::combine_ui;
 use workflows::compare_ui;
 use workflows::create_ui;
 use workflows::export_ui;
 use workflows::files;
+use workflows::filing_ui;
+use workflows::folder_search_ui;
 use workflows::js_ui;
 use workflows::ocr_export_ui;
 use workflows::ocr_folder_ui;
@@ -212,8 +215,13 @@ use workflows::ocr_verify;
 use workflows::ocr_web;
 use workflows::optimize_ui;
 use workflows::print_ui;
+use workflows::read_aloud_ui;
+use workflows::redact_folder_ui;
 use workflows::scan_clean_ui;
+#[cfg(not(target_arch = "wasm32"))]
+use workflows::scanner_ui;
 use workflows::table_csv_ui;
+use workflows::table_xlsx_ui;
 use workflows::vertical_ui;
 use workflows::web_print;
 
@@ -618,8 +626,19 @@ pub struct PdfCraftApp {
     pub ocr_export_draft: ocr_export_ui::OcrExportDraft,
     /// Scan & OCR: Export tables to CSV: the dialog's choices.
     pub table_csv_draft: table_csv_ui::TableCsvDraft,
+    /// Organize pages ▸ Blank pages and separator sheets: the dialog's choices, the search and its candidates.
+    pub blank_pages: blank_pages_ui::BlankPagesState,
     /// Scan & OCR: OCR a folder: the dialog's choices, the running job and the last summary.
     pub ocr_folder: ocr_folder_ui::OcrFolderState,
+    /// Protect ▸ Redact a folder: the scan, the confirmed hits and the redaction run.
+    pub redact_folder: redact_folder_ui::RedactFolderState,
+    /// Edit: Search a folder: the dialog's choices, the running search and its last results.
+    pub folder_search: folder_search_ui::FolderSearchState,
+    /// Create ▸ Scanner and Insert pages from scanner: the scanners, the choices and the scan.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub scanner: scanner_ui::ScanState,
+    /// Scan & OCR: Name invoices and receipts: the lists, the review table and the run.
+    pub filing: filing_ui::FilingState,
     pub ocr_batch: Option<std::sync::Arc<std::sync::Mutex<ocr_ui::BatchProgress>>>,
     /// The web build's files being read in Web Workers (progress in `ocr_batch`).
     #[cfg(target_arch = "wasm32")]
@@ -795,6 +814,8 @@ pub struct PdfCraftApp {
     pub(crate) word_count_draft: word_count_ui::Draft,
     /// Edit ▸ Convert dates (和暦/西暦): the dates found and which to convert.
     pub(crate) date_convert_draft: era_dates_ui::Draft,
+    /// View ▸ Read Out Loud (pdfcraft-JPN): the reader and its voice, speed, pitch and volume.
+    pub(crate) read_aloud: read_aloud_ui::ReadAloud,
     pub printer_marks_draft: printer_marks_ui::PrinterMarksDraft,
     pub convert_colours_draft: convert_colours_ui::ConvertColoursDraft,
     pub hairlines_draft: hairlines_ui::HairlinesDraft,

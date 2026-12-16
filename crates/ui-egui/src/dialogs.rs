@@ -161,6 +161,7 @@ fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
             Dialog::PinTool => 540.0,
             Dialog::CreateVertical => 640.0,
             Dialog::ConvertDates => 620.0,
+            Dialog::BlankPages => 640.0,
             _ => 520.0,
         });
         if dialog_body(ui, app, dialog, &mut req) {
@@ -168,6 +169,20 @@ fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
         }
     });
     finish_dialog(app, dialog, modal.should_close(), &mut req);
+}
+
+/// The bodies of this fork's folder, blank page and scanner dialogs, which all have their own
+/// buttons. Returns whether the dialog should close.
+fn jpn_dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, t: &Tokens) -> bool {
+    match dialog {
+        Dialog::RedactFolder => crate::redact_folder_ui::body(ui, app, t),
+        Dialog::BlankPages => crate::blank_pages_ui::body(ui, app, t),
+        Dialog::SearchFolder => crate::folder_search_ui::body(ui, app, t),
+        #[cfg(not(target_arch = "wasm32"))]
+        Dialog::Scanner => crate::scanner_ui::body(ui, app, t),
+        // The web build has no scanner dialog; nothing else is routed here.
+        _ => true,
+    }
 }
 
 /// The dialog's content. Returns `false` when it has its own buttons and no footer is wanted.
@@ -468,8 +483,16 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             req.close = go || cancel;
             return false;
         }
+        Dialog::RedactFolder | Dialog::BlankPages | Dialog::SearchFolder | Dialog::Scanner => {
+            req.close = jpn_dialog_body(ui, app, dialog, &t);
+            return false;
+        }
         Dialog::OcrFolder => {
             req.close = crate::ocr_folder_ui::body(ui, app, &t);
+            return false;
+        }
+        Dialog::NameInvoices => {
+            req.close = crate::filing_ui::body(ui, app, &t);
             return false;
         }
         Dialog::EnhanceScan => {

@@ -49,6 +49,15 @@ url = "2.5"
 idna = "1.1"
 icu_properties = "2.3"
 unicode-segmentation = "1.13"
+# Separator sheets (page_separators): reading a sheet's QR code (quircs, MIT; its num-traits,
+# num-derive and thiserror are MIT OR Apache-2.0, unicode-ident adds Unicode-3.0) and drawing one
+# (qrcodegen, MIT, no dependencies). rqrr was not taken: its lru pulls foldhash (Zlib), which is
+# not on the AGENTS.md allowlist.
+quircs = "0.10"
+qrcodegen = "1.8"
+# Already in the graph (crypt, redact, edit): Redact a folder names each file's content in its hit
+# ids, so a file changed after the scan is refused (redact_folder).
+sha2 = "0.11"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # Already in the graph through lopdf; used only for the local UTC offset ("today"). The workspace
@@ -58,6 +67,13 @@ getrandom = "0.4"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.4", features = ["wasm_js"] }
+
+[target.'cfg(windows)'.dependencies]
+# Scanners (scanner/winrt.rs) and Read Out Loud (read_aloud): safe WinRT projections only, the
+# same 0.62 line as the OCR crate. windows-future is already in the graph through it; named here
+# for the scan's progress handler.
+windows = { version = "0.62", default-features = false, features = ["std", "Devices_Enumeration", "Devices_Scanners", "Foundation", "Foundation_Collections", "Media_Core", "Media_Playback", "Media_SpeechSynthesis", "Storage", "Storage_Search", "Storage_Streams"] }
+windows-future = { version = "0.3", default-features = false }
 
 [dev-dependencies]
 pdfcraft-testkit = { workspace = true }

@@ -191,6 +191,9 @@ impl PdfCraftApp {
         v["print"] = print;
         // Each printer's paper, sizing and two-sided choice, the one printed to last first (#2001).
         v["print_printers"] = crate::print_ui::setups_to_json(&self.print_draft.setups);
+        // Name invoices and receipts: the registered counterparties and the user's own names.
+        v["filing_companies"] = serde_json::json!(self.filing.companies);
+        v["filing_own_names"] = serde_json::json!(self.filing.own_names);
         v.to_string()
     }
 
@@ -239,6 +242,13 @@ impl PdfCraftApp {
         self.restore_view_prefs(&v);
         self.restore_comment_prefs(&v);
         self.restore_signature_prefs(&v);
+        let list = |key: &str| v[key].as_str().filter(|s| s.len() <= crate::filing_ui::MAX_LIST_BYTES).map(str::to_string);
+        if let Some(companies) = list("filing_companies") {
+            self.filing.companies = companies;
+        }
+        if let Some(own) = list("filing_own_names") {
+            self.filing.own_names = own;
+        }
     }
 
     /// The panels, combine view, zoom and recent files.

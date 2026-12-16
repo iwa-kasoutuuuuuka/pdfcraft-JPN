@@ -50,6 +50,7 @@ pdfcraft-cli mcp install --target claude-code --root <作業フォルダ>
   - `redact_find_pii`: マイナンバー・電話番号・郵便番号・メール(・住所)を探す。`mark: true` で墨消しの印を付けるだけで、消すのは `redact_apply`。適用の前に必ずユーザーに確認する。
   - `export_text`: テキストを `.docx` / `.txt` に書き出す(`ocr_if_needed: true` で文字のないページを先に OCR)。
   - `ocr_folder`: フォルダー内の PDF をまとめて OCR(元ファイルは上書きしない)。
+  - `folder_search`: フォルダー内の PDF をまとめて検索(`query`、`recursive`。表記ゆれは最初から無視。結果はファイル・ページ・前後の文。文字のないスキャンは `no_text` として数える)。
 
 ## 5. レシピ
 

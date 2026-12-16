@@ -2732,8 +2732,8 @@ animation effects	On	オン
 	Scroll tabs left	タブを左にスクロール
 	Scroll tabs right	タブを右にスクロール
 	Scroll the page	ページをスクロール
-	Search a folder	Search a folder
-	Search a folder…	Search a folder…
+	Search a folder	フォルダー内を検索
+	Search a folder…	フォルダー内を検索…
 	Search comments	注釈を検索
 	Search complete.	検索が完了しました。
 	Search panel	検索パネル
@@ -2742,7 +2742,7 @@ animation effects	On	オン
 	Search tools…	ツールを検索…
 	Searchable Image	検索可能な画像
 	Searchable Image (Exact)	検索可能な画像（元の画像を保持）
-	Searching a folder needs the desktop app	Searching a folder needs the desktop app
+	Searching a folder needs the desktop app	フォルダー内の検索にはデスクトップアプリが必要です
 	Searching…	検索中…
 	Searching… {s} of {p} pages	検索中… {p} ページ中 {s} ページ
 	Searching… {s}/{p}	検索中… {s}/{p}
@@ -4690,6 +4690,25 @@ calendar weekday	We	水
 	Without this, a result that already exists is left alone and the file is reported as skipped	オフのときは、すでにある結果には手を付けず、そのファイルをスキップとして報告します
 	Password-protected and damaged files are skipped or reported; the rest are still done.	パスワード付きのファイルはスキップ、壊れたファイルは失敗として報告し、残りは処理を続けます。
 	Choose the folder of PDF files	PDF ファイルのフォルダーを選択
+	Search a Folder	フォルダー内を検索
+	Finds a word or phrase in every PDF of a folder. The files are only read, never changed.	フォルダー内のすべての PDF から単語や語句を探します。ファイルは読み取るだけで、変更しません。
+	File {d} of {t} · matches so far: {n}	{t} 件中 {d} 件目 · ここまでの一致: {n} 件
+	The search continues in the background	検索はバックグラウンドで続きます
+	Matches: {n} · files with matches: {f} · files searched: {s}	一致: {n} 件 · 一致したファイル: {f} 件 · 検索したファイル: {s} 件
+	; only the first results are listed	。上限に達したため、先頭の結果だけを表示しています
+	Password-protected and damaged files are listed and skipped. Scans without a text layer can't be searched until OCR a folder makes them searchable.	パスワード付きのファイルと壊れたファイルは、一覧に示して飛ばします。テキストのないスキャンは、「フォルダーを一括 OCR」で検索可能にするまで検索できません。
+	Files with no text (scans): {n}. Scan & OCR ▸ OCR a folder makes them searchable.	テキストのないファイル（スキャン）: {n} 件。「スキャンと OCR → フォルダーを一括 OCR」で検索可能になります。
+	Files that could not be searched: {n} (listed below)	検索できなかったファイル: {n} 件（下に一覧）
+	p. {page}	{page} ページ
+	Open this page	このページを開く
+	Files not searched	検索しなかったファイル
+	No text	テキストなし
+	Could not be read	読み取れません
+	New search	新しい検索
+	A folder search is already running	フォルダー内の検索はすでに実行中です
+	Could not start the folder search	フォルダー内の検索を開始できませんでした
+	Search all PDFs in a folder…	フォルダー内のすべての PDF を検索…
+	Edit ▸ Search a folder	編集 → フォルダー内を検索
 	Seal	印鑑
 	Seals	印鑑
 	An electronic seal with your name, or a date stamp. Click on the page to place it.	お名前の電子印鑑、または日付印です。ページをクリックして押します。
@@ -4744,6 +4763,13 @@ calendar weekday	We	水
 	No tables were found on the chosen pages	選んだページに表が見つかりませんでした
 	Exported {n} tables as {files} CSV files to {path}	{n} 個の表を {files} 個の CSV ファイルとして {path} に書き出しました
 	Save the tables as	表の保存先
+	Export tables to Excel	表を Excel に書き出す
+	Export tables to Excel…	表を Excel に書き出す…
+	Export Tables to Excel	表を Excel に書き出す
+	Finds tables from where the text sits on the page and saves them in one Excel workbook (.xlsx), a sheet per table.	ページ上の文字の位置から表を見つけ、1 つの Excel ブック（.xlsx）に表ごとのシートとして保存します。
+	Convert numbers to numeric cells	数値を数値のセルにする
+	Off: every cell is text, so leading zeros such as 0123 stay. On: plain numbers such as 1,200 become numbers. Formulas are never written	オフ: すべてのセルを文字列にするので、0123 のような先頭の 0 が残ります。オン: 1,200 のような普通の数値を数値にします。数式は書き出しません
+	Exported {n} tables as sheets of {path}	{n} 個の表を {path} のシートとして書き出しました
 	Business stamps	ビジネス用スタンプ
 	Ready-made stamps such as 承認 or 至急. Click a word, then click on the page to place it.	承認や至急などの定型スタンプです。言葉をクリックしてから、ページをクリックして押します。
 	Rounded corners	角丸
@@ -4800,3 +4826,155 @@ calendar weekday	We	水
 	PP-OCRv5 is ready to use	PP-OCRv5 を使えるようになりました
 	The download was cancelled; nothing was saved	ダウンロードを中止しました。何も保存していません
 	The PP-OCRv5 models were not installed: {why}	PP-OCRv5 のモデルをインストールできませんでした: {why}
+	Blank pages and separator sheets…	白紙ページと区切り紙…
+	Create separator sheet…	区切り紙を作成…
+	Blank pages	白紙ページ
+	Separator sheet	区切り紙
+	Blank Pages and Separator Sheets	白紙ページと区切り紙
+	Finds the blank pages or the separator sheets of a scanned batch. Check the pages in the pictures, then delete them or split the document there.	スキャンした束から白紙ページまたは区切り紙を探します。サムネイルでページを確認してチェックを付けてから、削除するか、そこで文書を分割します。
+	Look for	探すもの
+	QR separator sheets	QR の区切り紙
+	How much stray ink (dust, specks) a blank page may have, in millionths of the page. Higher finds more pages but may take a page with a small mark.	白紙とみなすページに許す汚れ(ほこり・点)の量です(ページの 100 万分の 1 単位)。大きくすると見つかるページが増えますが、小さな書き込みのあるページも含まれることがあります。
+	Ignore the edges	端を無視する
+	A band along each edge that is not looked at: scanner borders and punch holes	スキャナーの黒い縁やパンチ穴のある、各辺に沿った帯は判定に使いません
+	Pages with text, a page number, a stamp or a seal are never taken for blank.	文字・ページ番号・スタンプ・印影のあるページは白紙とみなしません。
+	Open a scanned document to find its blank pages or separator sheets.	白紙ページや区切り紙を探すには、スキャンした文書を開いてください。
+	Page {d} of {t}	{t} ページ中 {d} ページ目
+	No blank pages among the {n} pages looked at.	調べた {n} ページに白紙ページはありませんでした。
+	No separator sheets among the {n} pages looked at.	調べた {n} ページに区切り紙はありませんでした。
+@plural	{n} page looks blank. Check the pages to delete or to split at.|{n} pages look blank. Check the pages to delete or to split at.	{n} ページが白紙のようです。削除または分割の位置にするページにチェックを付けてください。
+@plural	{n} separator sheet was found. The document is split at the checked sheets, which are left out.|{n} separator sheets were found. The document is split at the checked sheets, which are left out.	区切り紙が {n} 枚見つかりました。チェックした区切り紙の位置で文書を分割します(区切り紙は含めません)。
+	Pages that could not be drawn were left alone: {pages}	描画できなかったページはそのままにしました: {pages}
+	Check all	すべてチェック
+	Uncheck all	すべてのチェックを外す
+	Split at checked pages…	チェックしたページで分割…
+	Delete checked pages	チェックしたページを削除
+	Print one in front of each document before scanning; the scan is split at the sheets. A name that is not in Latin letters is kept in the QR code only.	スキャンする前に、各文書の前に 1 枚ずつ印刷して挟みます。スキャンした PDF はこの紙の位置で分割されます。英数字以外の名前(日本語など)は紙には印字されず、QR コードにだけ入ります。
+	Next document's name (optional)	次の文書の名前(省略可)
+	Create separator sheet	区切り紙を作成
+	Looking at the pages stopped unexpectedly	ページの判定が予期せず止まりました
+	The search was stopped.	検索を中止しました。
+@plural	Deleted {n} blank page.|Deleted {n} blank pages.	白紙ページを {n} ページ削除しました。
+	No pages are left to split into files	ファイルに分けるページが残っていません
+	Created a separator sheet: print it and put it in front of a document before scanning	区切り紙を作成しました。印刷して、スキャンする前に文書の前に挟んでください
+	Redact a folder	フォルダーを一括墨消し
+	Redact a folder…	フォルダーを一括墨消し…
+	Redact a Folder	フォルダーを一括墨消し
+	Finds personal information in every PDF of a folder and lists it. Nothing is changed: the items you check are redacted into copies in another folder, and each copy is verified.	フォルダー内のすべての PDF から個人情報を探して一覧にします。元のファイルは変更しません。チェックした項目だけを別のフォルダーのコピーで墨消しし、コピーごとに検証します。
+	Only text the PDF already holds is searched. Text inside images, and text that OCR misread, is not detected: check those pages yourself.	検索するのは PDF に含まれている文字だけです。画像の中の文字や、OCR が読み違えた文字は検出できません。該当するページはご自身で確認してください。
+	The values are masked: only their last two characters are shown.	値は伏せ字にしています（末尾の 2 文字だけを表示）。
+	Id	ID
+	Remarks	備考
+	No text on these pages (scanned images?): personal information on them is not detected. Run OCR a folder first.	これらのページには文字がありません（スキャン画像の可能性があります）。個人情報は検出できません。先に「フォルダーを一括 OCR」を実行してください。
+	The text of these pages was too large to read whole: a hit may be missing.	これらのページは文字が多すぎて全体を読み取れませんでした。検出漏れがある可能性があります。
+	Could not be read	読み取れませんでした
+	The scan was stopped: later files were not searched.	検索を中止しました。以降のファイルは検索していません。
+	The report reached its limit of hits: later files were not searched.	検出件数が上限に達したため、以降のファイルは検索していません。
+	{hits} items found in {files} files; {skipped} skipped, {failed} could not be read	{files} 件のファイルで {hits} 件を検出しました（スキップ {skipped} 件、読み取れなかったもの {failed} 件）
+	; {n} pages without text were not searched	。文字のない {n} ページは検索していません
+	{ok} redacted copies written and verified, {skipped} skipped, {failed} not redacted	墨消ししたコピーを {ok} 件作成して検証しました（スキップ {skipped} 件、墨消しできなかったもの {failed} 件）
+	Look for	探す項目
+	Show the values	値を表示
+	Check all	すべてチェック
+	Uncheck all	すべてのチェックを外す
+	{n} pages have no text and were not searched (scanned images?). Run OCR a folder first.	{n} ページは文字がないため検索していません（スキャン画像の可能性があります）。先に「フォルダーを一括 OCR」を実行してください。
+	Save report (CSV)…	報告を保存（CSV）…
+	Include the values in the report (masked otherwise)	報告に値をそのまま含める（オフのときは伏せ字）
+	Save the redacted copies in	墨消ししたコピーの保存先
+	The originals are never changed, and a file already in that folder is never replaced.	元のファイルは変更しません。保存先にすでにあるファイルも置き換えません。
+	Redact {n} checked items into copies	チェックした {n} 件をコピーで墨消し
+	Choose a folder for the redacted copies	墨消ししたコピーの保存先フォルダーを選択
+	personal-information-report	個人情報の検出報告
+	Redacted and verified	墨消し・検証済み
+	{n} items, saved as {name}	{n} 件、{name} に保存
+	Not redacted	墨消しできませんでした
+	Back to the list	一覧に戻る
+	Could not start the search	検索を開始できませんでした
+	Saved the report as {name}	報告を {name} に保存しました
+	choose at least one kind of personal information	個人情報の種類を 1 つ以上選んでください
+	not searched: the report reached its limit of hits; choose a smaller folder	検索していません: 検出件数が上限に達しました。もっと小さいフォルダーを選んでください
+	stopped before it was finished	最後まで処理する前に停止しました
+	the file is larger than one file may be	ファイルが 1 ファイルあたりの上限より大きいです
+	the file name is not valid text	ファイル名を文字として読めません
+	no hits were confirmed, so nothing was redacted	確認した項目がないため、何も墨消ししていません
+	choose another folder for the redacted copies: the originals are never changed	墨消ししたコピーには別のフォルダーを選んでください（元のファイルは変更しません）
+	the path goes through a link, which is not followed	パスの途中にリンクがあります。リンクはたどりません
+	the file is no longer there	ファイルが見つかりません
+	the copy would replace the original	コピーが元のファイルを置き換えてしまいます
+	a file of that name is already in the output folder; it was left alone	保存先に同じ名前のファイルがあるため、そのままにしました
+	the file changed after the scan; scan the folder again	検索のあとでファイルが変更されています。もう一度フォルダーを検索してください
+	the document does not allow changes	この文書は変更が許可されていません
+	a confirmed hit is not on its page any more; scan the folder again	確認した項目がページに見つかりません。もう一度フォルダーを検索してください
+	a confirmed hit has no place on the page to redact	確認した項目のページ上の位置がわかりません
+	not verified: the removed text may still be held in bookmarks, attachments, comments or metadata; redact this file in the app	未検証: 削除した文字がしおり・添付ファイル・注釈・メタデータに残っている可能性があります。このファイルはアプリで墨消ししてください
+	not verified: the redacted copy does not open	未検証: 墨消ししたコピーを開けません
+	not verified: the redacted copy has a different number of pages	未検証: 墨消ししたコピーのページ数が元と違います
+	not verified: redaction marks were left unapplied	未検証: 適用されていない墨消しマークが残っています
+	not verified: the redaction audit could not read the copy	未検証: 墨消しの検査でコピーを読み取れませんでした
+	not verified: the redaction audit found text that can still be read under a cover or a mark	未検証: 墨消しの検査で、覆いやマークの下にまだ読める文字が見つかりました
+	not verified: text that was to be removed can still be read	未検証: 削除するはずの文字がまだ読めます
+	the copy on the disk differs from the checked one, so it was removed	ディスク上のコピーが検証したものと異なるため、削除しました
+	Insert pages from scanner…	スキャナーからページを挿入…
+	Insert pages from scanner	スキャナーからページを挿入
+	Stop scanning	スキャンを停止
+	Stopping…	停止しています…
+scan colour	Colour	カラー
+	The scan is too large:	スキャンが大きすぎます:
+	The scanner gave a page PdfCraft can't read:	スキャナーから PdfCraft で読めないページが届きました:
+	Read selected text aloud	選択したテキストを読み上げ
+	Read Out Loud needs Windows: it speaks with the Windows speech voices	読み上げには Windows が必要です（Windows の音声で読み上げます）
+	Select the text to read first	読み上げるテキストを先に選択してください
+	Read Out Loud stopped: {why}	読み上げを停止しました: {why}
+	Nothing is being read aloud	読み上げ中ではありません
+	There is no text to read here. Scanned pages need OCR (Scan & OCR ▸ Recognize text) first.	ここには読み上げるテキストがありません。スキャンしたページは、先に OCR（スキャンと OCR → テキストを認識）が必要です。
+	Reading options	読み上げオプション
+	Automatic (a Japanese voice for Japanese text)	自動（日本語の文は日本語の音声）
+	No speech voice is installed. Add one in Windows Settings ▸ Time & language ▸ Speech.	音声がインストールされていません。Windows の設定 → 時刻と言語 → 音声認識 で追加してください。
+	Pitch	高さ
+	Volume	音量
+	Changes apply the next time reading starts.	変更は、次に読み上げを始めたときに反映されます。
+	Windows has no speech voice installed: add one in Settings ▸ Time & language ▸ Speech	Windows に音声がインストールされていません。設定 → 時刻と言語 → 音声認識 で追加してください
+	the audio did not start playing	音声の再生が始まりませんでした
+	Name invoices and receipts…	請求書・領収書のファイル名づけ…
+	Name invoices and receipts	請求書・領収書のファイル名づけ
+	Name Invoices and Receipts	請求書・領収書のファイル名づけ
+	Reads the date, total and counterparty of each PDF, lets you check them, then copies the files under new names. The originals are not changed.	PDF ごとに取引日・合計金額・取引先を読み取り、確認したうえで新しい名前のコピーを作ります。元のファイルは変更しません。
+	Registered counterparties (one per line)	登録した取引先(1 行に 1 社)
+	Checked first, and written in names as you write them here.	最初に照合し、ファイル名にはここに書いたとおりに入れます。
+	Your own company names (one per line)	自社名(1 行に 1 社)
+	Never taken as the counterparty.	取引先としては使いません。
+	Only text in the files is read: make scanned files searchable with OCR a folder first. Anything not read with confidence is left empty for you to fill in.	ファイル内の文字だけを読みます。スキャンしたファイルは先に「フォルダーを一括 OCR」で検索できるようにしてください。確かに読めなかった項目は空欄のままにするので、入力してください。
+	Read the files	読み取る
+	Choose the folder of invoices and receipts	請求書・領収書のフォルダーを選択
+	{n} files read; {complete} have every field the name needs. Check each value; empty ones were not read with confidence.	{n} 件を読み取りました。ファイル名に必要な項目がそろっているのは {complete} 件です。値をすべて確認してください。空欄は確かに読めなかった項目です。
+	Counterparty	取引先
+	Amount (yen)	金額(円)
+	New name	新しい名前
+	Notes	メモ
+	Save the copies in	コピーの保存先
+	The name may use only {date}, {counterparty}, {amount} and {original}	名前に使えるのは {date}、{counterparty}、{amount}、{original} だけです
+	Write an index (CSV) of the copies	コピーの索引簿(CSV)を書き出す
+	A name already in use gets _2, _3 and so on; no file is replaced. Rows with an empty field the name needs are skipped.	同じ名前があれば _2、_3 … を付け、ファイルを上書きしません。名前に必要な項目が空の行はコピーしません。
+	Fix the values shown in red, or untick their rows.	赤字の値を直すか、その行のチェックを外してください。
+	Copy under the new names	新しい名前でコピー
+	Choose a folder for the renamed copies	名前を付けたコピーの保存先フォルダーを選択
+	{copied} copied, {skipped} skipped, {failed} failed	コピー {copied} 件、スキップ {skipped} 件、失敗 {failed} 件
+	Index: {name}	索引簿: {name}
+	Copied	コピー済み
+	Could not start reading the files	ファイルの読み取りを開始できませんでした
+	No PDF files in this folder	このフォルダーに PDF ファイルがありません
+	The invoices were read: open Name invoices and receipts to check them	読み取りが終わりました。「請求書・領収書のファイル名づけ」を開いて確認してください
+	No date was found	日付が見つかりません
+	Several dates, and none is marked as the issue date	日付が複数あり、発行日の表示がありません
+	No total was found	合計金額が見つかりません
+	Different totals are written	異なる合計金額が書かれています
+	No counterparty was found	取引先が見つかりません
+	Several names could be the counterparty	取引先の候補が複数あります
+	Counterparty read from a company-name pattern: check it	取引先は社名のパターンから読み取りました。確認してください
+	No text: make the file searchable with OCR a folder first	文字がありません。先に「フォルダーを一括 OCR」で検索できるようにしてください
+	The document's security doesn't allow copying its text	文書のセキュリティ設定で文字のコピーが許可されていません
+	The date is empty	日付が空です
+	The counterparty is empty	取引先が空です
+	The amount is empty	金額が空です
+	Stopped before this file	このファイルの前で停止しました
+	the copies would go into the folder of the originals: choose another output folder	コピー先が元のファイルと同じフォルダーです。別の保存先を選んでください

@@ -12,7 +12,12 @@ pub(crate) fn automation(args: &[String]) -> Result<pdfcraft_automation::Automat
     if gpu {
         enable_gpu();
     }
-    let a = pdfcraft_automation::Automation::new().with_gpu(gpu);
+    let mut a = pdfcraft_automation::Automation::new().with_gpu(gpu);
+    // `--scanner`: the scanning tools may start this computer's scanners. Off by default, so no
+    // script or agent feeds paper unless the person running the CLI allowed it.
+    if args.iter().any(|a| a == "--scanner") {
+        a = a.with_scanner(pdfcraft_engine::scanner::system_backend());
+    }
     match flag(args, "--root") {
         Some(root) => a.with_root(root).map_err(|e| format!("--root {root}: {e}")),
         None => Ok(a),

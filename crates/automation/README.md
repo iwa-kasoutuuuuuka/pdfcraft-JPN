@@ -375,6 +375,18 @@ geometry, not spaces. `layout: "per_table"` (default) writes `<stem>_p<page>_t<n
 `path`; `"one_file"` writes every table to `path`, a blank line between tables. Nothing is written
 when no table is found.
 
+`export_tables_xlsx {doc, path, pages?, numbers?, use_rules?, ocr_if_needed?}` finds the tables the
+same way and writes them to one Excel workbook at `path`, a sheet per table named `p<page>_t<n>`.
+Cells are text by default (leading zeros stay); `numbers: true` turns cells that are plainly numbers
+(`1,200`, `-3.5`) into numbers. No cell is ever a formula. Nothing is written when no table is found.
+
+`page_find_blank {doc, pages?, tolerance_ppm?, margin_mm?}` (read only) says which pages of a scanned
+batch are blank: no text, and once the paper is evened out (grey sheets, show-through) at most
+`tolerance_ppm` millionths of ink outside a `margin_mm` band. A page number, seal or stamp alone is
+not blank. `page_find_separators {doc, pages?}` (read only) finds QR separator sheets made by
+`separator_sheet_create {names?, size?, out?, open?}`. `doc_split` takes `separators` (page numbers)
+or `qr_separators: true` and leaves the separator pages out of every part.
+
 `ocr_folder {folder, recursive?, output_dir?, suffix?, skip_with_text?, overwrite?}` makes every PDF
 in a folder searchable, one file at a time (same OCR defaults). Results go beside the sources as
 `<name>_ocr.pdf`, or into `output_dir` under the same names and subfolders. A source is replaced only
@@ -383,3 +395,10 @@ with an empty `suffix` plus `overwrite`; an existing result is left alone (repor
 skipped with the reason; a corrupt file fails alone. A run takes at most 1000 PDFs, 256 MiB per file
 and 4 GiB in all, and refuses a larger folder before reading anything. Both tools honour `--root`
 and the automation read/write roots.
+
+`folder_search {folder, query, recursive?, case_sensitive?, whole_words?, ignore_variants?, max_results?}`
+lists every match in the PDFs of a folder (read only): file, 1-based page, the matched text and up
+to 120 characters of context on each side. Japanese notation variants are ignored unless
+`ignore_variants: false`. Damaged files fail alone, password-protected ones are skipped, and scans
+without text are counted as `no_text`. Results stop at `max_results` (default 1000, at most 10000;
+`truncated` says so); the folder limits are `ocr_folder`'s.

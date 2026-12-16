@@ -5,6 +5,7 @@ TextInput "What word or phrase would you like to search for?" = "sample"
 CheckBox "Whole words only" [off]
 CheckBox "Case-sensitive" [off]
 CheckBox "Ignore Japanese variants" [off]
+Link "Search all PDFs in a folder…"
 Label = "2 instances"
 Label = "Page 1"
 Button "…Panel sample Draft notes…" [on]

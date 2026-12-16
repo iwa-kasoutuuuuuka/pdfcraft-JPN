@@ -444,6 +444,27 @@ impl Session {
             .collect()
     }
 
+    /// New PDFs of the page ranges `parts` (0-based, end-exclusive), such as the documents between
+    /// separator pages ([`crate::page_separators::parts_between`]); pages outside every range are
+    /// left out. Each part is `(first, last, bytes)`, 1-based.
+    pub fn split_parts(&self, id: DocId, parts: &[std::ops::Range<usize>]) -> Result<Vec<SplitPart>, EditError> {
+        let src = self.cos(id)?;
+        if src.permissions().is_some_and(|p| !p.assemble()) {
+            return Err(EditError::NotPermitted("splitting the document"));
+        }
+        let n = pdfcraft_organize::page_count(src)?;
+        if parts.is_empty() || parts.iter().any(|r| r.start >= r.end || r.end > n) {
+            return Err(EditError::Invalid("no pages to split into files".into()));
+        }
+        parts
+            .iter()
+            .map(|r| {
+                let doc = pdfcraft_organize::extract_pages(src, &r.clone().collect::<Vec<_>>())?;
+                Ok((r.start + 1, r.end, self.write_new(&doc)?))
+            })
+            .collect()
+    }
+
     /// Split into parts of at most `max_bytes` each (Acrobat's "File size"): pages are taken in
     /// order while their size (as single-page files, an over-estimate because shared fonts and
     /// images count once per part) fits; a page larger than the limit is a part of its own.

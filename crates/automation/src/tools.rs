@@ -336,6 +336,38 @@ pub fn tools() -> Vec<ToolDef> {
         t("page_insert_file", "Insert pages from a file", "Insert pages of another PDF so the first becomes page `at`. Its bookmarks come along, collapsed under one bookmark named after the file, placed among the document's bookmarks where the pages went. Undoable.")
             .cmd("page.insert")
             .with(schema(json!({ "doc": doc(), "path": { "type": "string" }, "at": { "type": "integer", "minimum": 1 }, "pages": pages("of the source file (default: all)"), "password": source_password() }), &["doc", "path", "at"])),
+        t("scanner_list", "List scanners", "List the scanners connected to this computer (Windows: WIA scanners through Windows.Devices.Scanners), with their ids, names, paper sources (flatbed, feeder) and whether the feeder scans both sides. Never feeds paper. `available` is false, with the `reason`, when scanning is off for automation (pdfcraft-cli without --scanner) or the platform has no scanner support.")
+            .ro()
+            .with(schema(json!({}), &[])),
+        t("scan_create", "Create PDF from scanner", "Scan pages and make them a new PDF, one page per scanned image at the scanner's resolution. Starts the scanner: call it only when the user asked for a scan. Waits until the scan ends. `device` is an id from scanner_list (default: the only scanner); source auto (the scanner's default), flatbed or feeder (every sheet in it); dpi 50-1200 (default 300; the scanner may use the nearest it has); colour colour (default), grey or bw; duplex both sides (feeder only). Writes the PDF to `out` and/or opens it as a new document named `name` (default Scan.pdf; opened only when out is omitted unless `open` says otherwise). Returns `pages`. Needs pdfcraft-cli --scanner.")
+            .cmd("create.scanner")
+            .with(schema(
+                json!({
+                    "device": { "type": "string", "description": "A scanner id from scanner_list." },
+                    "source": { "type": "string", "enum": ["auto", "flatbed", "feeder"] },
+                    "dpi": { "type": "integer", "minimum": 50, "maximum": 1200 },
+                    "colour": { "type": "string", "enum": ["colour", "grey", "bw"] },
+                    "duplex": { "type": "boolean" },
+                    "name": { "type": "string", "description": "Name for the new document (default Scan.pdf)." },
+                    "out": save_out.clone(),
+                    "open": open.clone(),
+                }),
+                &[],
+            )),
+        t("page_insert_scan", "Insert pages from scanner", "Scan pages and insert them so the first becomes page `at`, one page per scanned image. Starts the scanner: call it only when the user asked for a scan. Same scanner options as scan_create. Undoable. Needs pdfcraft-cli --scanner.")
+            .cmd("page.insert_scanner")
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "at": { "type": "integer", "minimum": 1 },
+                    "device": { "type": "string", "description": "A scanner id from scanner_list." },
+                    "source": { "type": "string", "enum": ["auto", "flatbed", "feeder"] },
+                    "dpi": { "type": "integer", "minimum": 50, "maximum": 1200 },
+                    "colour": { "type": "string", "enum": ["colour", "grey", "bw"] },
+                    "duplex": { "type": "boolean" },
+                }),
+                &["doc", "at"],
+            )),
         t("page_extract", "Extract pages", "Copy pages into a new PDF (links, bookmarks, fields and layers that belong to them come along). separate: true writes each page as its own file into out_dir; delete: true removes the pages from this document afterwards (undoable).")
             .cmd("page.extract")
             .with(schema(
@@ -369,11 +401,37 @@ pub fn tools() -> Vec<ToolDef> {
                 }),
                 &["paths"],
             )),
-        t("doc_split", "Split a document", "Split into several files written to out_dir: every N pages, before given pages, at top-level bookmarks (bookmarks: true; files named after them, repeated titles get -2, -3), or by file size (max_mb). Files are <name>-partK.pdf.")
+        t("doc_split", "Split a document", "Split into several files written to out_dir: every N pages, before given pages, at top-level bookmarks (bookmarks: true; files named after them, repeated titles get -2, -3), by file size (max_mb), at separator pages that are left out of every part (separators: page numbers, such as the blank pages page_find_blank reports), or at the QR separator sheets found in the document (qr_separators: true; sheets made by separator_sheet_create; each part after a named sheet is named after it). Files are <name>-partK.pdf.")
             .cmd("page.split")
             .with(schema(
-                json!({ "doc": doc(), "every": { "type": "integer", "minimum": 1 }, "before": pages("that start a new part"), "bookmarks": { "type": "boolean" }, "max_mb": { "type": "number", "exclusiveMinimum": 0 }, "out_dir": { "type": "string" } }),
+                json!({ "doc": doc(), "every": { "type": "integer", "minimum": 1 }, "before": pages("that start a new part"), "bookmarks": { "type": "boolean" }, "max_mb": { "type": "number", "exclusiveMinimum": 0 }, "separators": pages("that separate the parts and are left out"), "qr_separators": { "type": "boolean" }, "out_dir": { "type": "string" } }),
                 &["doc", "out_dir"],
+            )),
+        t("page_find_blank", "Find blank pages", "Organize pages ▸ Blank pages and separator sheets: which pages of a scanned batch are blank, without changing anything (delete them with page_delete or split at them with doc_split separators after the user has confirmed). A page with any text (a recognised scan's invisible text included) is never blank. Otherwise the page is drawn at 150 dpi as it displays (comments and stamps included), the paper is evened out as Enhance scanned file does so a grey sheet and faint show-through from the back turn white, a band of margin_mm along the edges is not looked at, and marks smaller than about 0.3 mm² (dust) don't count; the page is blank when the ink left covers at most tolerance_ppm millionths of the area (default 10, about 1 mm² on A4, less than a printed page number; at most 1000). A page number alone, a seal or stamp alone, pencil writing or a page dark all over is not blank. Returns blank_pages (1-based) and for every page looked at: page, verdict (blank, text, marks, dark, unreadable), ink_ppm, and error when it could not be drawn (never taken for blank).")
+            .ro()
+            .cmd("page.find_blank")
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "pages": pages("to look at (default: all)"),
+                    "tolerance_ppm": { "type": "integer", "minimum": 0, "maximum": 1000, "description": "Ink a blank page may have, in millionths of the area looked at (default 10)." },
+                    "margin_mm": { "type": "number", "minimum": 0, "maximum": 30, "description": "Band along each edge that is not looked at, in millimetres (default 5)." },
+                }),
+                &["doc"],
+            )),
+        t("page_find_separators", "Find QR separator sheets", "The QR separator sheets in a scanned batch (made by separator_sheet_create: a QR code whose text is PDFCRAFT-SEPARATOR, or PDFCRAFT-SEPARATOR:<name> naming the document that follows), read from the pages drawn at 150 dpi; other QR codes are ignored. Changes nothing. Returns separators [{page, name}] and the parts doc_split qr_separators would write [{first_page, last_page, name}] (the sheets left out).")
+            .ro()
+            .with(schema(json!({ "doc": doc(), "pages": pages("to look at (default: all)") }), &["doc"])),
+        t("separator_sheet_create", "Create separator sheets", "Organize pages ▸ Blank pages and separator sheets ▸ Create separator sheet: a PDF of separator sheets to print and put in front of each document of a batch before scanning, so doc_split qr_separators can split the scan there. Each sheet has a large QR code (PDFCRAFT-SEPARATOR, or PDFCRAFT-SEPARATOR:<name>) and labels in Helvetica; a name Helvetica can't draw (Japanese) is carried in the code only and the label says so. names lists one entry per sheet (a name of up to 80 characters, or null; default one sheet without a name; at most 100). size a4 (default) or letter.")
+            .cmd("page.separator_sheet")
+            .with(schema(
+                json!({
+                    "names": { "type": "array", "items": { "type": ["string", "null"] }, "minItems": 1, "maxItems": 100 },
+                    "size": { "type": "string", "enum": ["a4", "letter"] },
+                    "out": save_out.clone(),
+                    "open": open.clone(),
+                }),
+                &[],
             )),
         t(
             "bookmark_list",
@@ -1404,6 +1462,37 @@ pub fn tools() -> Vec<ToolDef> {
             .ro()
             .cmd("a11y.find_untagged")
             .with(schema(json!({ "doc": doc(), "pages": pages("to search (default: all)") }), &["doc"])),
+        // pdfcraft-JPN: Read Out Loud (pdfcraft_engine::read_aloud).
+        t("read_aloud_text", "Read Out Loud: text", "What View ▸ Read Out Loud says for pages (default all) or for the text inside rect on them ([x0, y0, x1, y1] in points from the top-left of the displayed page, as a selection): the page text in reading order (vertical Japanese columns right to left), paragraphs joined, cut into passages of at most 400 characters at sentence ends. Ruby (small kana beside the kanji it reads) is left out, so a word is not said twice; ruby_left_out counts the glyphs dropped. Pages without text (scans before OCR) give no passages. Returns passages (page, text) and characters. Works on every platform. The document must allow copying.")
+            .ro()
+            .cmd("a11y.read_aloud_page")
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "pages": pages("to read (default: all)"),
+                    "rect": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "Only the text inside [x0, y0, x1, y1] (points, top-left origin)." },
+                }),
+                &["doc"],
+            )),
+        t("read_aloud_voices", "Read Out Loud: voices", "The Windows speech voices installed (id, name, language such as ja-JP, gender) and the default one. supported is false on other platforms, where Read Out Loud is not offered; note says why when there is nothing to choose from.")
+            .ro()
+            .cmd("a11y.read_aloud_options")
+            .with(schema(json!({}), &[])),
+        t("read_aloud_save", "Read Out Loud to a WAV file", "Speak what read_aloud_text gives for pages (default all) or rect with a Windows speech voice and write it as one WAV file (written atomically; an existing file is replaced). voice is an id or name from read_aloud_voices; without it Japanese passages get a Japanese voice and others the default voice. rate (0.5 to 3, 1 normal), pitch (0 to 2, 1 normal), volume (0 to 1). Nothing is played. Windows only: elsewhere it fails saying so. Fails when there is no text to read. Returns path, bytes, seconds, passages and ruby_left_out. Paths honour root. Like a screen reader, it reads documents that forbid copying.")
+            .cmd("a11y.read_aloud_to_end")
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "path": { "type": "string", "description": "The .wav file to write." },
+                    "pages": pages("to read (default: all)"),
+                    "rect": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "Only the text inside [x0, y0, x1, y1] (points, top-left origin)." },
+                    "voice": { "type": "string", "description": "A voice id or name from read_aloud_voices." },
+                    "rate": { "type": "number", "minimum": 0.5, "maximum": 3, "description": "Speed (default 1)." },
+                    "pitch": { "type": "number", "minimum": 0, "maximum": 2, "description": "Pitch (default 1)." },
+                    "volume": { "type": "number", "minimum": 0, "maximum": 1, "description": "Volume (default 1)." },
+                }),
+                &["doc", "path"],
+            )),
         t("accessibility_report", "Accessibility report", "Run the full check and write the accessibility report (HTML) to path; returns the results too. Takes the same options as accessibility_check.")
             .destructive()
             .cmd("a11y.report")
@@ -1706,6 +1795,29 @@ pub fn tools() -> Vec<ToolDef> {
                 }),
                 &["doc", "path"],
             )),
+        t("export_tables_xlsx", "Export tables to Excel", "Scan & OCR ▸ Export tables to Excel: find the tables on pages exactly as export_tables_csv does (drawn grids, else the gaps between words; horizontal text only) and write them to one Excel workbook (.xlsx) at path, one worksheet per table named p<page>_t<n>. Every cell is text by default (formatted as text, so leading zeros such as 0123 or 03-1234-5678 stay); numbers true writes a cell that is plainly a number (optional minus, digits optionally grouped by commas in threes, optional decimals, at most 15 significant digits, full-width digits too) as a number, and leaves anything else (007, dates, 1/2, currency marks) as text. No cell is ever a formula: a value starting with = is shown as written. Characters XML cannot hold are dropped. ocr_if_needed first reads the selected pages that have no text layer (language ja and engine auto unless you say otherwise; the open document is not changed). Nothing is written when no table is found (file is null and warnings says so). Returns file, tables (sheet, page, index, rows, columns, ruled), ocr_pages, empty_pages and warnings. Paths honour root. The document must allow copying.")
+            .cmd("ocr.export_tables_xlsx")
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "path": { "type": "string", "description": "The .xlsx file to write (atomically)." },
+                    "pages": pages("to look at (default: all)"),
+                    "numbers": { "type": "boolean", "description": "Write cells that are plainly numbers as numbers (default false: every cell is text)." },
+                    "use_rules": { "type": "boolean", "description": "Use ruled lines to find the cells of drawn grids (default true)." },
+                    "ocr_if_needed": { "type": "boolean", "description": "Read pages without a text layer first (default false)." },
+                    "language": { "type": "string", "enum": language_enum(), "description": "OCR language when ocr_if_needed (default ja)." },
+                    "engine": { "type": "string", "enum": ["auto", "ocrs", "tesseract", "windows", "ppocr"], "description": "OCR engine when ocr_if_needed (default auto)." },
+                    "strategy": { "type": "string", "enum": ["primary", "confidence", "rover"] },
+                    "dpi": { "type": "number", "minimum": 72, "maximum": 600 },
+                    "auto_rotate": { "type": "boolean" },
+                    "deskew": { "type": "boolean" },
+                    "denoise": { "type": "boolean" },
+                    "binarize": { "type": "boolean" },
+                    "auto_preprocess": { "type": "boolean" },
+                    "fix_japanese": { "type": "boolean" },
+                }),
+                &["doc", "path"],
+            )),
         t("ocr_folder", "OCR a folder", "Scan & OCR ▸ OCR a folder: make every PDF in folder searchable (an invisible text layer over the page images), one file at a time, language ja and engine auto unless you say otherwise. recursive also takes subfolders (links are never followed). Results go next to each source as <name>_ocr.pdf (suffix changes the _ocr; an empty suffix needs overwrite), or into output_dir under the same names and subfolders. A source is never replaced unless overwrite is true; without it a result that already exists is left alone and the file reported as skipped. Files that already have a text layer are skipped unless skip_with_text is false; password-protected files are skipped with the reason; a file that fails does not stop the run. Returns ok / skipped / failed / words counts and per file: status (ok, skipped, failed), output or reason. A run takes at most 1000 PDFs, 256 MiB per file and 4 GiB in all (larger folders are refused with an error before anything is read). Paths honour root. Needs the engines only for files that must be read (ocr_status).")
             .cmd("ocr.folder")
             .with(schema(
@@ -1731,6 +1843,86 @@ pub fn tools() -> Vec<ToolDef> {
                     "fix_japanese": { "type": "boolean" },
                 }),
                 &["folder"],
+            )),
+        t("redact_folder_scan", "Find personal information in a folder", "Stage 1 of Redact a folder: find personal information as written in Japan (the categories of redact_find_pii; default my-number, phone, postal-code, email) in every PDF of folder, without changing anything. recursive also takes subfolders (links are never followed); at most 1000 PDFs, 256 MiB per file and 4 GiB in all, refused before anything is read. Returns per file its hits (id, page, category, text) and the pages without any text; password-protected and damaged files are reported as skipped or failed. The text is masked (only its last two characters shown) unless show_values is true. report writes the same as a CSV for a spreadsheet (UTF-8 with BOM, CRLF, formulas defused; it must not exist yet). Only text the PDF holds is searched: text in images and text OCR misread is not detected (not_detected says so). Pass the ids the person confirmed to redact_folder_apply.")
+            .cmd("redact.folder")
+            .with(schema(
+                json!({
+                    "folder": { "type": "string" },
+                    "recursive": { "type": "boolean", "description": "Also take the PDFs of subfolders (default false)." },
+                    "categories": { "type": "array", "items": { "type": "string", "enum": ["my-number", "phone", "postal-code", "email", "address"] }, "minItems": 1 },
+                    "max_files": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Refuse a folder with more PDFs than this (default and most: 1000)." },
+                    "show_values": { "type": "boolean", "description": "Return and write the values as found instead of masked (default false)." },
+                    "report": { "type": "string", "description": "A new .csv file to write the report to." },
+                }),
+                &["folder"],
+            )),
+        t("redact_folder_apply", "Redact confirmed personal information into copies", "Stage 2 of Redact a folder: redact only the hits whose ids (from redact_folder_scan, as the person confirmed them) are listed in hits, into copies under output_dir with the same names and subfolders. The originals are never changed, and a copy never replaces a file that exists (that file is reported as skipped). Every copy is checked before it is written: it must reopen with the same pages and no marks left, pass the redaction audit (doc_audit_redactions) with no finding, hold the removed text in no bookmark, attachment, comment or metadata, and no longer show the confirmed values; a copy that fails is not written and the file is reported as failed with the reason. A file changed since the scan is refused. Pass the same folder (and recursive) as the scan. Text in images and text OCR misread was never found, so it is not redacted.")
+            .cmd("redact.folder")
+            .with(schema(
+                json!({
+                    "folder": { "type": "string" },
+                    "recursive": { "type": "boolean" },
+                    "output_dir": { "type": "string", "description": "Where the redacted copies go; not the folder itself." },
+                    "hits": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Ids of the confirmed hits." },
+                }),
+                &["folder", "output_dir", "hits"],
+            )),
+        t("folder_search", "Search all PDFs in a folder", "Edit ▸ Search a folder: every match of query in the page text of the PDFs in folder (recursive also takes subfolders; links are never followed), one file at a time, read only. Matching is the find bar's: case-insensitive unless case_sensitive, whole_words when asked, and with Japanese notation variants ignored unless ignore_variants is false (full-width and half-width forms, hiragana and katakana, old and new kanji: 東京大学 finds 東京大學, かたかな finds カタカナ, abc finds ＡＢＣ). Returns count, truncated (the results stopped at max_results, default 1000, at most 10000), hits (path, relative, page 1-based, text as on the page, before and after: up to 120 characters of context on one line) and per file: status searched (pages, hits, unreadable_pages), no_text (a scan without a text layer: ocr_folder makes it searchable), skipped (password protected) or failed (with the reason). A damaged file does not stop the search. A folder of more than 1000 PDFs or 4 GiB is refused before anything is read; a file over 256 MiB fails alone. Paths honour root.")
+            .ro()
+            .cmd("edit.search_folder")
+            .with(schema(
+                json!({
+                    "folder": { "type": "string" },
+                    "query": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "Word or phrase to find." },
+                    "recursive": { "type": "boolean", "description": "Also search the PDFs of subfolders (default false)." },
+                    "case_sensitive": { "type": "boolean", "description": "Default false." },
+                    "whole_words": { "type": "boolean", "description": "Default false." },
+                    "ignore_variants": { "type": "boolean", "description": "Ignore Japanese notation variants (default true)." },
+                    "max_results": { "type": "integer", "minimum": 1, "maximum": 10000, "description": "Most matches returned (default 1000)." },
+                    "max_files": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Refuse a folder with more PDFs than this (default and most: 1000)." },
+                }),
+                &["folder", "query"],
+            )),
+        t("docs_extract_fields", "Read invoice fields (帳票の項目)", "Read the transaction date, the total and the counterparty of every PDF invoice or receipt in folder (recursive also takes subfolders), from the text of each file's first 5 pages; a scanned file without text is listed with an error saying to run ocr_folder first. Dates: era and Western dates as dates_find_ja reads them (令和6年5月1日, R6.5.1, 2024/5/1), the one labelled as the issue or transaction date (発行日, 請求日, 領収日, 日付, …) first; due dates (お支払期限, 振込期限, …) are never taken; without a label only a lone date is taken. Total: the amount after ご請求金額 and its kin, then 合計金額 / 総合計, then 合計, and on receipts 金 11,000円也 or ¥11,000- alone on a line; lines about tax, subtotals, tax-rate breakdowns (10%対象), amounts before tax and earlier balances are passed over. Counterparty: the names in companies first (compared without spaces, widths or (株)/㈱), else a name with a legal form (株式会社, 合同会社, 一般社団法人, …; counterparty_from pattern, to be checked); the addressee (a name followed by 御中 or 様) and the names in own_names are never the counterparty. A field that can't be read with confidence is null, never guessed, and notes say why. Returns per file: file (below folder), date (YYYY-MM-DD), date_text, amount (yen), amount_text, counterparty, counterparty_from (registered or pattern), proposed_name (from template, null while a field it uses is empty) and notes, or error; with count, complete and unread. Read only; review the values, then docs_rename_apply copies. At most 1000 PDFs, 256 MiB each. Paths honour root.")
+            .ro()
+            .cmd("ocr.name_invoices")
+            .with(schema(
+                json!({
+                    "folder": { "type": "string" },
+                    "recursive": { "type": "boolean", "description": "Also read the PDFs of subfolders (default false)." },
+                    "companies": { "type": "array", "items": { "type": "string" }, "description": "Registered counterparties, written as they should appear in names (checked first)." },
+                    "own_names": { "type": "array", "items": { "type": "string" }, "description": "Your own company names: never taken as the counterparty." },
+                    "template": { "type": "string", "description": "Name template for proposed_name: {date} (YYYYMMDD), {counterparty}, {amount}, {original} (default {date}_{counterparty}_{amount})." },
+                    "max_files": { "type": "integer", "minimum": 1, "maximum": 1000 },
+                }),
+                &["folder"],
+            )),
+        t("docs_rename_apply", "Copy invoices under new names (帳票の名前づけ)", "Copy the PDFs listed in rows (file, a path below folder, as docs_extract_fields lists it, with the reviewed date YYYY-MM-DD, counterparty and amount) into output_dir under names built by template ({date} as YYYYMMDD, {counterparty}, {amount}, {original}; default {date}_{counterparty}_{amount}), plus .pdf. The originals are only read, and output_dir may not be their folder. A file is never replaced: a name in use gets _2, _3, …. Characters Windows forbids become their full-width forms (/ becomes ／), control characters go, reserved device names get a leading _, and names are cut (the counterparty first) to 80 characters and so that the path stays within 259 characters. A row missing a field the template uses is skipped with the reason, never named with a guess; a row that fails does not stop the others. Writes an index CSV of the copies into output_dir (index, default 索引簿.csv; false for none; a name in use gets a number): UTF-8 with a byte order mark for Excel, columns 取引日, 取引先, 金額, ファイル名, 元のファイル, and cells that would start a formula (=, +, -, @) prefixed with '. Returns copied / skipped / failed, index, and per row status with output or reason. Paths honour root. This is a filing aid: it makes no claim about meeting legal record-keeping requirements.")
+            .cmd("ocr.name_invoices")
+            .with(schema(
+                json!({
+                    "folder": { "type": "string" },
+                    "output_dir": { "type": "string" },
+                    "rows": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 1000,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "file": { "type": "string" },
+                                "date": { "type": "string", "description": "YYYY-MM-DD (also 20240501, 2024/5/1, 令和6年5月1日)." },
+                                "counterparty": { "type": "string" },
+                                "amount": { "type": "integer", "minimum": 0 },
+                            },
+                            "required": ["file"],
+                        },
+                    },
+                    "template": { "type": "string" },
+                    "index": { "type": ["string", "boolean"], "description": "Index file name in output_dir (default 索引簿.csv), or false for none." },
+                }),
+                &["folder", "output_dir", "rows"],
             )),
         t("ocr_status", "OCR status", "Whether text recognition is available, where it looks for models (release packages include them; a source build fetches them with `cargo xtask models`; PDFCRAFT_MODELS overrides), its languages, and the engines: ocrs (built in, models), tesseract (an installed program, with its path) and windows (the Windows built-in OCR, on Windows). The japanese entry says whether tesseract's jpn and jpn_vert language data are installed (language ja reads horizontal and, with jpn_vert, vertical text; ja-vert reads vertical-only pages) and where to get them.")
             .ro()
