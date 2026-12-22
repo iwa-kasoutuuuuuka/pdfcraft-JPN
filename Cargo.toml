@@ -184,6 +184,10 @@ tracked = ["egui", "eframe"]
 unset_env = ["CRAFT_FONTS_DIR", "CRAFT_FONTS_REQUIRED", "CRAFT_I18N_DIR", "CRAFT_I18N_REQUIRED", "PDFCRAFT_REQUIRE_WINRES"]
 
 # BEGIN port-kit framework patch
+# pdfcraft-JPN: the page view lays two-page spreads right to left for right-bound documents.
+[patch."https://github.com/storytold/craft-libs"]
+craft-pages = { path = "vendor/craft-pages" }
+
 [patch.crates-io]
 krilla = { git = "https://github.com/storytold/craft-libs", rev = "9888a585552d872ec94734daf064f96a0a25c41e" }
 hayro = { git = "https://github.com/storytold/craft-libs", rev = "9888a585552d872ec94734daf064f96a0a25c41e" }

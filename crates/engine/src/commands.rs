@@ -228,6 +228,8 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("view.continuous", "Continuous scrolling", None, None, Document, "swap_vertical"),
     c("view.page_gaps", "Show gaps between pages", None, None, Document, "swap_vertical"),
     c("view.layout.cover", "Show cover page in two-page view", None, None, TwoPageView, "bookmark"),
+    // pdfcraft-JPN: right-edge binding (右綴じ) for this tab.
+    c("view.layout.right_to_left", "Right-to-left page order", None, None, Document, "swap_horizontal"),
     // Acrobat's view modes, a page display and a zoom at once (the rail's Page display menu).
     c("view.fit_width_scrolling", "Fit to width scrolling", None, None, Document, "swap_horizontal"),
     c("view.fit_one_page", "Fit one full page", None, None, Document, "maximize_2"),

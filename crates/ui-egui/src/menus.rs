@@ -161,6 +161,7 @@ const DISPLAY: &[&str] = &[
     "view.continuous",
     "view.page_gaps",
     "view.layout.cover",
+    "view.layout.right_to_left",
     SEP,
     "view.fit_width_scrolling",
     "view.fit_one_page",
