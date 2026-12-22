@@ -70,16 +70,6 @@ impl PdfCraftApp {
             }
             return;
         }
-        if self.run_inline {
-            let before = self.views.len();
-            if matches!(self.open_path(&path), crate::OpenOutcome::Opened)
-                && self.views.len() > before
-                && let Some(view) = self.views.last_mut()
-            {
-                view.go_to_page(page);
-            }
-            return;
-        }
         if self.pending_opens.iter().any(|p| p.path.as_deref() == Some(path.as_str())) {
             return;
         }

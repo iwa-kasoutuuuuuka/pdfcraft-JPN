@@ -2588,6 +2588,8 @@ fn the_picture_menu_opens_link_properties_and_recognize_text_for_the_picture() {
     assert!(link.rect[2] > link.rect[0] && link.rect[3] > link.rect[1], "over the picture: {:?}", link.rect);
 
     let (_, mut h) = picture_menu();
+    // With OCR models on the machine, Edit reads the scan by itself: let that run end first.
+    crate::support::wait_until(&mut h, "the automatic recognition to end", |app| app.ocr_run.is_none());
     h.get_by_label("Recognize Text…").click();
     h.run_steps(3);
     let dialogs = h.state().dialogs.open_dialogs();

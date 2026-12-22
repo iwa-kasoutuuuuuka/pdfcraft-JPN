@@ -8813,8 +8813,21 @@ fn added_greek_and_cyrillic_use_vector_fallback_and_survive_reopen() {
     assert!(!fallback.is_empty());
     assert!(fallback.iter().all(|font| font.name(b"Subtype") == Some(&b"Type3"[..]) && font.get(b"ToUnicode").is_some()));
 
-    let bad = AddedText { text: "Ελλάδα 日本".into(), ..text.clone() };
-    assert_eq!(first_undrawable(&bad), Some('日'));
+    // pdfcraft-JPN: Japanese beside Greek is drawn when the build has the Japanese face, and
+    // refused without it.
+    let mixed = AddedText { text: "Ελλάδα 日本".into(), ..text.clone() };
+    if pdfcraft_fonts::japanese_has('日') {
+        assert_eq!(first_undrawable(&mixed), None);
+        let mut japanese = fixture();
+        add_content(&mut japanese, 0, &Content::Text(mixed.clone())).unwrap();
+        let extracted = crate::text::text_lines(&reopen(&japanese), 0).unwrap();
+        assert!(extracted.iter().any(|line| line.text == mixed.text), "both scripts copy as typed: {extracted:?}");
+    } else {
+        assert_eq!(first_undrawable(&mixed), Some('日'));
+        assert!(add_content(&mut doc, 0, &Content::Text(mixed)).is_err(), "Japanese is refused without its face");
+    }
+    let bad = AddedText { text: "Ελλάδα \u{13000}".into(), ..text.clone() };
+    assert_eq!(first_undrawable(&bad), Some('\u{13000}'));
     assert!(add_content(&mut doc, 0, &Content::Text(bad)).is_err(), "unsupported glyphs are still refused");
     let chosen = Content::Text(AddedText { font_resource: Some("MissingFont".into()), ..text });
     assert!(add_content(&mut doc, 0, &chosen).is_err(), "an explicit font never silently falls back");

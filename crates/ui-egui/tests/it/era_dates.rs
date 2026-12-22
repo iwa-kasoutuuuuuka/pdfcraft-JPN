@@ -60,7 +60,10 @@ fn convert_dates_dialog_converts_the_checked_dates_to_the_chosen_calendar() {
     assert!(h.execute("edit.undo"));
     h.run_steps(3);
     assert_eq!(value(&h, "when"), "R6.5.1");
-    h.get_by_label("Close").click();
+    // A notice has a Close button of its own: the dialog's is in the row of its Convert.
+    let close = egui::accesskit::Role::Button;
+    let row = h.get_all_by_role_and_label(close, "Convert").last().expect("the dialog's Convert button").rect().center().y;
+    h.get_all_by_role_and_label(close, "Close").find(|b| (b.rect().center().y - row).abs() < 1.0).expect("the dialog's Close button").click();
     h.run_steps(3);
     assert_eq!(h.state().dialog, None);
 }

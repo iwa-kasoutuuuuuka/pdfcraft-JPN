@@ -456,7 +456,8 @@ mod tests {
         let fake = Arc::new(Fake { pages: 2, scans: Mutex::new(0) });
         let mut h = harness(fake.clone(), false, "create.scanner");
         assert_eq!(h.state().dialog, Some(crate::Dialog::Scanner));
-        h.get_by_label("Scanner");
+        // The shared picker carries the name too, beside the visible label.
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Scanner");
         assert_eq!(h.state().scanner.device.as_deref(), Some("fake"));
         // Listing never scans.
         assert_eq!(*fake.scans.lock().unwrap(), 0);

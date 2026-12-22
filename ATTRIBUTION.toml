@@ -33,6 +33,39 @@ usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
 sha256 = "14a8513e41d0b1fea22a24a48ef5658ae8bead15f376bf60f9db7d516d09c1db"
 
 [[asset]]
+path = "assets/icons/circle-dashed.svg"
+title = "Lucide icon \"circle-dashed\""
+author = "Lucide Contributors (portions Cole Bemis, Feather)"
+source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icons/circle-dashed.svg)"
+licence = "ISC AND MIT"
+licence_file = "assets/icons/LICENSE-lucide.txt"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icon_data.rs"
+sha256 = "9b964be491a821be8ffd714baf3b94ca2d70af789bddcfc1bda6bde250d89187"
+
+[[asset]]
+path = "assets/icons/file-plus.svg"
+title = "Lucide icon \"file-plus\""
+author = "Lucide Contributors (portions Cole Bemis, Feather)"
+source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icons/file-plus.svg)"
+licence = "ISC AND MIT"
+licence_file = "assets/icons/LICENSE-lucide.txt"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icon_data.rs"
+sha256 = "bbcf862a2a4425baa8a5bda39c7f16ec1d283816a3db77baf84f2e8766dd223e"
+
+[[asset]]
+path = "assets/icons/sliders-horizontal.svg"
+title = "Lucide icon \"sliders-horizontal\""
+author = "Lucide Contributors (portions Cole Bemis, Feather)"
+source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icons/sliders-horizontal.svg)"
+licence = "ISC AND MIT"
+licence_file = "assets/icons/LICENSE-lucide.txt"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icon_data.rs"
+sha256 = "e43a00e5eb684e6cbb61083bed2528d7a3fa5f265693eb2b5f314cd432aa65f4"
+
+[[asset]]
 path = "assets/icons/square-terminal.svg"
 title = "Lucide icon \"square-terminal\""
 author = "Lucide Contributors (portions Cole Bemis, Feather)"

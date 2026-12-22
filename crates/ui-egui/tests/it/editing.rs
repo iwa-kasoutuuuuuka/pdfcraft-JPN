@@ -2130,10 +2130,10 @@ fn inserting_protected_files_asks_for_their_passwords_and_keeps_the_order() {
     );
     h.run_steps(3);
     assert_eq!(texts_of(h.state(), 0), ["Page 1", "B", "D"]);
-    h.get_by_label("Permissions password");
+    password_dialog_asks(&h, true);
     h.get_by_label_contains("a.pdf");
     type_password(&mut h, "nope");
-    assert!(h.state().source_prompt.as_ref().is_some_and(|p| p.error.is_some() && p.input.is_empty()));
+    assert!(h.state().source_prompt.as_ref().is_some_and(|p| p.error.is_some()));
     assert_eq!(texts_of(h.state(), 0), ["Page 1", "B", "D"]);
     type_password(&mut h, "owner");
     assert_eq!(texts_of(h.state(), 0), ["Page 1", "A", "B", "D"]);
@@ -2155,10 +2155,10 @@ fn replacing_with_a_protected_file_asks_for_its_passwords_first() {
     h.state_mut().start_replace(&ctx, "secret.pdf".into(), protected("open", "owner", 0b0100));
     h.run_steps(3);
     assert!(h.query_by_role_and_label(egui::accesskit::Role::Dialog, "Replace Pages").is_none());
-    h.get_by_label("Password required");
+    password_dialog_asks(&h, false);
     // The password that opens it doesn't allow copying its pages: the other one is asked for.
     type_password(&mut h, "open");
-    h.get_by_label("Permissions password");
+    password_dialog_asks(&h, true);
     assert!(h.query_by_role_and_label(egui::accesskit::Role::Dialog, "Replace Pages").is_none());
     type_password(&mut h, "owner");
     assert!(h.state().source_prompt.is_none());
@@ -2192,20 +2192,20 @@ fn password_prompts_show_what_is_typed_only_when_asked() {
     let ctx = h.ctx.clone();
     h.state_mut().start_replace(&ctx, "secret.pdf".into(), protected("open", "owner", -1));
     h.run_steps(3);
-    h.get_by_role(Role::PasswordInput).focus();
-    h.get_by_role(Role::PasswordInput).type_text("op");
+    password_field(&h).focus();
+    password_field(&h).type_text("op");
     h.run_steps(2);
-    h.get_by_label("Show password").click();
+    h.get_by_role_and_label(Role::Button, "Show password").click();
     h.run_steps(3);
-    assert!(h.query_by_role(Role::PasswordInput).is_none(), "shown");
+    assert!(h.query_by_role_and_label(Role::PasswordInput, "Password").is_none(), "shown");
     // The field has the keyboard again, after what was typed.
     h.event(egui::Event::Text("en".into()));
     h.run_steps(2);
-    assert_eq!(h.state().source_prompt.as_ref().map(|p| p.input.as_str()), Some("open"));
-    h.get_by_label("Hide password").click();
+    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Password").value().as_deref(), Some("open"));
+    h.get_by_role_and_label(Role::Button, "Hide password").click();
     h.run_steps(3);
-    h.get_by_role(Role::PasswordInput);
-    h.get_by_label("Show password").click();
+    let _ = password_field(&h);
+    h.get_by_role_and_label(Role::Button, "Show password").click();
     h.run_steps(3);
     h.key_press(Key::Escape);
     h.run_steps(3);
@@ -2213,17 +2213,17 @@ fn password_prompts_show_what_is_typed_only_when_asked() {
     // The next prompts (here the one that opens a file, then the unlock one) start masked.
     h.state_mut().open_bytes(&ctx, "secret.pdf", None, protected("open", "owner", 0b0100)).unwrap();
     h.run_steps(3);
-    h.get_by_role(Role::PasswordInput);
-    h.get_by_label("Show password").click();
+    let _ = password_field(&h);
+    h.get_by_role_and_label(Role::Button, "Show password").click();
     h.run_steps(3);
-    assert!(h.query_by_role(Role::PasswordInput).is_none(), "shown");
+    assert!(h.query_by_role_and_label(Role::PasswordInput, "Password").is_none(), "shown");
     h.submit_password(Some("open".into()));
     crate::support::wait_until(&mut h, "opened document", |app| app.views.len() == 2 && app.password_prompt.is_none());
     h.run_steps(2);
     assert!(h.execute("protect.unlock"));
     h.run_steps(3);
-    h.get_by_role(Role::PasswordInput);
-    h.get_by_label("Show password");
+    let _ = password_field(&h);
+    let _ = h.get_by_role_and_label(Role::Button, "Show password");
 }
 
 #[test]

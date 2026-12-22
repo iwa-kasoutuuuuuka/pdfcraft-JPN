@@ -2,11 +2,9 @@
 //!
 //! A vertical draft uses the same `TextEditor` as any other: its host answers for the geometry
 //! from the columns the page will draw ([`VerticalEditLayout`]), with a column as the editor's
-//! "line". The text is painted here, column by column. The editor moves by characters with Left
-//! and Right and by lines with Up and Down, so before it takes the pass's input the arrows are
-//! turned into the ones that mean the same in columns: Up and Down along the column, Left to the
-//! next column (columns run right to left), Right to the previous one. Home and End are the ends
-//! of a "line", which is the column.
+//! "line". The text is painted here, column by column. The host says the text runs vertically, so
+//! the editor turns the arrows itself: Up and Down along the column, Left to the next column
+//! (columns run right to left), Right to the previous one. Home and End are the column's ends.
 //!
 //! Ruby markup stays as typed while editing (the reading is text the caret can enter); the page
 //! draws it as ruby once the text is committed.
@@ -66,40 +64,6 @@ impl Placed {
         let k = if self.scale > 0.0 { self.scale } else { 1.0 };
         (f64::from(self.right_top.x - p.x) / k, f64::from(p.y - self.right_top.y) / k)
     }
-}
-
-/// The key the editor is to see for `key` in vertical text.
-fn turned_key(key: egui::Key) -> egui::Key {
-    use egui::Key;
-    match key {
-        Key::ArrowUp => Key::ArrowLeft,
-        Key::ArrowDown => Key::ArrowRight,
-        // Columns run right to left: Left goes on to the next one, which is the next "line".
-        Key::ArrowLeft => Key::ArrowDown,
-        Key::ArrowRight => Key::ArrowUp,
-        other => other,
-    }
-}
-
-/// Before the editor takes this pass's input: follow the IME composition, and turn the arrows.
-pub(super) fn before_input(ctx: &egui::Context, editor: egui::Id) {
-    if !ctx.memory(|m| m.has_focus(editor)) {
-        return;
-    }
-    let id = editor.with("vertical-composing");
-    let mut composing = ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
-    ctx.input_mut(|i| {
-        for e in &mut i.events {
-            match e {
-                egui::Event::Ime(egui::ImeEvent::Preedit { text, .. }) => composing = !text.is_empty(),
-                egui::Event::Ime(egui::ImeEvent::Commit(_)) => composing = false,
-                // While composing, the keys are the IME's. With a modifier they keep egui's meaning.
-                egui::Event::Key { key, modifiers, .. } if !composing && !modifiers.command && !modifiers.alt => *key = turned_key(*key),
-                _ => {}
-            }
-        }
-    });
-    ctx.data_mut(|d| d.insert_temp(id, composing));
 }
 
 /// The characters of column `c` of `text` as laid out by `l`, without the line break ending it.
@@ -222,16 +186,6 @@ fn paint_glyph(painter: &egui::Painter, placed: &Placed, l: &VerticalEditLayout,
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_arrows_follow_the_columns() {
-        use egui::Key;
-        assert_eq!(turned_key(Key::ArrowUp), Key::ArrowLeft);
-        assert_eq!(turned_key(Key::ArrowDown), Key::ArrowRight);
-        assert_eq!(turned_key(Key::ArrowLeft), Key::ArrowDown);
-        assert_eq!(turned_key(Key::ArrowRight), Key::ArrowUp);
-        assert_eq!(turned_key(Key::Home), Key::Home);
-    }
 
     #[test]
     fn a_column_is_a_line_without_its_break() {

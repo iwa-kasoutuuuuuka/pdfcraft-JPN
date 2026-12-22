@@ -654,7 +654,11 @@ mod tests {
         let (lines, shaped) = fallback_appearance_lines(&["Γειά 北".to_string()], false, true, &mut fonts);
         assert!(fonts.iter().any(|(k, _)| k.starts_with(b"PCLa")));
         assert!(matches!(&lines[0][..], [Piece::Shaped(c), Piece::Latin(rest)] if shaped.code(&c[0]).is_some() && rest == " 北"), "{lines:?}");
-        assert_eq!(first_undrawable_in_line(" 北"), Some('北'));
+        // pdfcraft-JPN: a build with the Japanese face draws it (`thai_pieces`), so it is only
+        // reported without one.
+        let japanese = crate::document_japanese_font_for_style(false, false).is_some();
+        assert_eq!(first_undrawable_in_line(" 北"), if japanese { None } else { Some('北') });
+        assert_eq!(first_undrawable_in_line(" \u{13000}"), Some('\u{13000}'));
     }
 
     #[test]

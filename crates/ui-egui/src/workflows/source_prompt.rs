@@ -11,9 +11,6 @@ use crate::{CombineLock, PdfCraftApp};
 /// Asks for the password of a picked file before its pages are used.
 pub struct SourcePrompt {
     pub name: String,
-    pub input: String,
-    /// What is typed is shown instead of masked.
-    pub show: bool,
     pub error: Option<String>,
     /// Which password the file needs next.
     pub lock: CombineLock,
@@ -89,7 +86,7 @@ impl PdfCraftApp {
     fn ask_source_password(&mut self, file: LockedFile, then: Then) {
         let target = self.pick_target(self.active_ids().map(|(_, id)| id));
         let LockedFile { name, bytes, lock, .. } = file;
-        self.source_prompt = Some(SourcePrompt { name, input: String::new(), show: false, error: None, lock, bytes, target, then });
+        self.source_prompt = Some(SourcePrompt { name, error: None, lock, bytes, target, then });
     }
 
     /// Select what Insert pages has inserted so far, then ask for the next protected file's
@@ -148,13 +145,11 @@ impl PdfCraftApp {
             // It opens, but its pages may not be copied: that takes the permissions password.
             Err(SourceProblem::NotPermitted) if p.lock == CombineLock::Open => {
                 p.lock = CombineLock::Permissions;
-                p.input.clear();
                 p.error = None;
                 self.source_prompt = Some(p);
                 return;
             }
             Err(SourceProblem::NotPermitted | SourceProblem::Password | SourceProblem::WrongPassword) => {
-                p.input.clear();
                 p.error = Some("Incorrect password. Try again.".to_string());
                 self.source_prompt = Some(p);
                 return;

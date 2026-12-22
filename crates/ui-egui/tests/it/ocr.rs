@@ -399,6 +399,8 @@ fn ocr_verify_screen_controls_keyboard_and_accept() {
         {
             let mut app = crate::control::new_app();
             app.open_bytes(&egui::Context::default(), "scan.pdf", None, scan()).unwrap();
+            // The labels below are English, whatever language the machine runs in.
+            app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app
         }
     });

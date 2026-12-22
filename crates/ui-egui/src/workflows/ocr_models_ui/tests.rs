@@ -52,6 +52,25 @@ fn harness(root: &Path, fails: bool) -> (Harness<'static, PdfCraftApp>, Arc<Atom
     (h, made)
 }
 
+/// Text recognition is the last card of the window, below what it shows at first: scroll to the
+/// button, then press it.
+fn press_download(h: &mut Harness<'static, PdfCraftApp>) {
+    // The wheel, over the window's middle.
+    h.hover_at(egui::pos2(500.0, 1600.0));
+    h.run_steps(1);
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -10_000.0),
+        phase: egui::TouchPhase::Move,
+        modifiers: egui::Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
+    });
+    h.run_steps(30);
+    let b = h.get_by_label("Download PP-OCRv5 (177.6 MB)");
+    b.click();
+    h.run_steps(2);
+}
+
 fn wait(h: &mut Harness<'static, PdfCraftApp>, done: impl Fn(&PdfCraftApp) -> bool) {
     let until = Instant::now() + Duration::from_secs(20);
     while !done(h.state()) {
@@ -84,15 +103,15 @@ fn nothing_is_fetched_before_the_button_and_cancel_saves_nothing() {
     assert_eq!(made.load(Ordering::SeqCst), 0, "a fetcher was made without the button");
     assert!(!root.exists(), "a folder was made without the button");
 
-    h.get_by_label("Download PP-OCRv5 (177.6 MB)").click();
-    h.run_steps(2);
+    press_download(&mut h);
     assert!(h.state().ocr_models.running());
     wait(&mut h, |app| app.ocr_models.run.as_ref().is_some_and(|r| r.state.lock().unwrap().done > 0));
     h.get_by_label_contains("Downloading: 44.1 of 177.6 MB");
     assert!(h.query_by_label("Download PP-OCRv5 (177.6 MB)").is_none(), "a second download can't be started");
     h.get_by_label("Cancel download").click();
     wait(&mut h, |app| !app.ocr_models.running());
-    let toast: String = crate::notices::posted(&h.ctx).iter().map(|c| c.toast.message.as_str().to_owned()).collect();
+    let ctx = h.ctx.clone();
+    let toast = crate::notices::texts(h.state_mut(), &ctx).join("\n");
     assert!(toast.contains("cancelled"), "{toast}");
     assert!(empty_but_for_the_lock(&root));
     assert_eq!(made.load(Ordering::SeqCst), 1);
@@ -105,8 +124,7 @@ fn a_failed_download_says_why_and_can_be_tried_again() {
     let dir = tempfile::tempdir().unwrap();
     let (mut h, made) = harness(dir.path(), true);
     for n in 1..=2 {
-        h.get_by_label("Download PP-OCRv5 (177.6 MB)").click();
-        h.run_steps(2);
+        press_download(&mut h);
         wait(&mut h, |app| !app.ocr_models.running());
         assert_eq!(made.load(Ordering::SeqCst), n);
         let error = h.state().ocr_models.error.clone().unwrap_or_default();

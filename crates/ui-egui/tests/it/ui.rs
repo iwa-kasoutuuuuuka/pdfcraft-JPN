@@ -2524,7 +2524,10 @@ fn unused_document_tab_space_moves_and_zooms_the_window(os: craft::window::polic
         let spec = craft::ui::InstallSpec::new(Default::default(), std::sync::Arc::new(craft::window::system::NoWindows)).frame(frame);
         craft::ui::shell::embed::install(&cc.egui_ctx, spec, &pdfcraft_ui_egui::fonts::ui_fonts(pdfcraft_ui_egui::i18n::Lang::EN)).unwrap();
         set_os(&cc.egui_ctx, os);
-        crate::control::new_app()
+        // The labels below are English, whatever language the machine runs in.
+        let mut app = crate::control::new_app();
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+        app
     });
     h.run_steps(6);
     let strip = h.get_by_label("Documents").rect();

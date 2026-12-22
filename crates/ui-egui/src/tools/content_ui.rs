@@ -1075,6 +1075,11 @@ impl TextEditorHost for AddedTextHost<'_> {
         rows_of(&galley).into_iter().nth(line).map_or(0..0, |(range, _)| range)
     }
 
+    /// pdfcraft-JPN: the editor turns the arrows with the columns.
+    fn vertical(&self) -> bool {
+        self.vertical.is_some()
+    }
+
     fn line_step(&mut self, offset: usize, lines: i32) -> usize {
         if let Some((l, _)) = self.columns() {
             use pdfcraft_engine::VerticalCaretMove as Move;
@@ -1155,7 +1160,6 @@ fn draft_session(
         let columns = placed.frame(&l);
         width = columns.width().max(24.0);
         at = Pos2::new(columns.right() - width, columns.top());
-        vertical_input::before_input(&ctx, editor_id);
         placed
     });
     let [cr, cg, cb] = draft.style.color.map(|v| (v.clamp(0.0, 1.0) * 255.0) as u8);

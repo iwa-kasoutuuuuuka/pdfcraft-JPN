@@ -50,8 +50,11 @@ pub(crate) fn show(app: &mut PdfCraftApp, ctx: &egui::Context) {
     if table_csv {
         app.start_table_csv_export(ctx);
     }
+    // The shared runtime keeps Escape from egui unless a text field here has the keyboard, so
+    // `Modal::should_close` alone misses it: take the Escape no component in the dialog claimed.
+    let escaped = craft::ui::runtime::keys::with_window_intents(ctx, false, |window| window.take_exact(&craft::behavior::Intent::Cancel));
     // A body may have opened another dialog: only the one drawn here is closed.
-    if (close || modal.should_close()) && app.dialog == Some(dialog) {
+    if (close || escaped || modal.should_close()) && app.dialog == Some(dialog) {
         app.dialog = None;
     }
 }
