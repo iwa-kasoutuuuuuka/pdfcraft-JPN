@@ -84,6 +84,7 @@ impl Automation {
         let folder_arg = a.str("folder")?;
         let folder = self.resolve(folder_arg, false)?;
         let mut options = FolderOptions::new(&folder, settings);
+        options.javascript = self.session.javascript();
         options.recursive = a.opt_bool("recursive")?.unwrap_or(false);
         options.skip_with_text = a.opt_bool("skip_with_text")?.unwrap_or(true);
         options.overwrite = a.opt_bool("overwrite")?.unwrap_or(false);

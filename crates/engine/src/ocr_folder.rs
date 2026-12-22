@@ -53,6 +53,8 @@ pub struct FolderOptions {
     /// Replace a result (or the source, when the names are the same) that already exists.
     pub overwrite: bool,
     pub settings: OcrSettings,
+    /// The caller's JavaScript preference, with which each file is opened (on by default).
+    pub javascript: bool,
     pub max_files: usize,
     pub max_file_bytes: u64,
     pub max_total_bytes: u64,
@@ -68,6 +70,7 @@ impl FolderOptions {
             skip_with_text: true,
             overwrite: false,
             settings,
+            javascript: true,
             max_files: MAX_FILES,
             max_file_bytes: MAX_FILE_BYTES,
             max_total_bytes: MAX_TOTAL_BYTES,
@@ -376,7 +379,7 @@ fn one(
         Err(e) => return Ok(Failed(e.to_string())),
     };
     let name = found.path.file_name().and_then(std::ffi::OsStr::to_str).unwrap_or("file.pdf");
-    let file = match FileJob::open(name, Arc::new(bytes), None, settings.clone()) {
+    let file = match FileJob::open(name, Arc::new(bytes), None, settings.clone(), options.javascript) {
         Ok(Opened::Skipped(_)) => return Ok(Skipped("it already has a text layer".into())),
         Ok(Opened::Read(file)) => file,
         Err(why) if is_password_error(&why) => return Ok(Skipped(format!("encrypted: {why}"))),

@@ -5,14 +5,16 @@
 //! chosen in Recognize Text. The worker reports through a shared [`FolderRun`], which the dialog
 //! reads while it is open and [`PdfCraftApp::poll_ocr_folder`] reads when it is not.
 
+use craft::host::{PickRequest, WriteIntent};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use egui::{Align, Layout};
 use pdfcraft_engine::ocr_folder::{FileStatus, FolderOptions, FolderReport};
 
-use crate::theme::{self, Tokens};
-use crate::{PdfCraftApp, widgets};
+use crate::PdfCraftApp;
+use crate::dialogs::jpn_theme::{self as theme, Tokens};
+use crate::dialogs::jpn_widgets as widgets;
 
 /// Where the results go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -231,13 +233,15 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
     // The folder picker exists only on the desktop (the web build has no folders to choose).
     #[cfg(not(target_arch = "wasm32"))]
     if pick_folder {
-        let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Choose the folder of PDF files").to_string());
-        app.ask_one(crate::pickers::Ask::Folder(dialog), None, |app, dir| app.ocr_folder.folder = Some(dir));
+        app.pick_first(PickRequest::folder("ocr_folder.source").title(tl!("Choose the folder of PDF files")), None, |app, _, dir| {
+            app.ocr_folder.folder = Some(dir)
+        });
     }
     #[cfg(not(target_arch = "wasm32"))]
     if pick_output {
-        let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Choose a folder for the searchable files").to_string());
-        app.ask_one(crate::pickers::Ask::Folder(dialog), None, |app, dir| app.ocr_folder.output_dir = Some(dir));
+        app.pick_first(PickRequest::folder("ocr_folder.output").title(tl!("Choose a folder for the searchable files")), None, |app, _, dir| {
+            app.ocr_folder.output_dir = Some(dir)
+        });
     }
     #[cfg(target_arch = "wasm32")]
     let _ = (pick_folder, pick_output);
@@ -294,6 +298,8 @@ impl PdfCraftApp {
         self.ocr_folder.report = None;
         self.ocr_folder.run = Some(run.clone());
         let lang = crate::i18n::current();
+        let host = self.host.clone();
+        let wake = self.wake.clone();
         let work = move || {
             crate::i18n::set_current(lang);
             let progress = run.clone();
@@ -304,7 +310,7 @@ impl PdfCraftApp {
                         if let Some(dir) = path.parent() {
                             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
                         }
-                        crate::editing::write_atomically(&path.to_string_lossy(), bytes).map_err(|e| format!("{}: {e}", path.display()))
+                        host.files().write(path, bytes, WriteIntent::SaveAs).map(|_| ()).map_err(|e| format!("{}: {e}", path.display()))
                     },
                     |p| match progress.lock() {
                         Ok(mut r) => {
@@ -321,6 +327,7 @@ impl PdfCraftApp {
             if let Ok(mut r) = run.lock() {
                 r.result = Some(outcome);
             }
+            wake.wake();
         };
         if self.run_inline {
             work();
@@ -340,12 +347,7 @@ impl PdfCraftApp {
     pub(crate) fn poll_ocr_folder(&mut self) {
         let Some(run) = self.ocr_folder.run.clone() else { return };
         let result = run.lock().ok().and_then(|mut r| r.result.take());
-        let Some(result) = result else {
-            if let Some(ctx) = &self.ctx {
-                ctx.request_repaint_after(std::time::Duration::from_millis(250));
-            }
-            return;
-        };
+        let Some(result) = result else { return };
         self.ocr_folder.run = None;
         let notice = match &result {
             Ok(report) => summary_line(report),

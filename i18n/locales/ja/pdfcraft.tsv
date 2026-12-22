@@ -3819,8 +3819,11 @@ document scrollbar width	Wide	太い
 	…or paste the raw text here; # headings, - bullets	…または未整形テキストをここに貼り付け（# 見出し、- 箇条書き）
 	− Page {p}	− {p} ページ
 	−LOC	−LOC
+	This document's script is asking	この文書のスクリプトからの質問
+	Document: {name}	文書: {name}
+	This request comes from the document, not PdfCraft. Only enter a password if you trust this document.	この要求は PdfCraft ではなく文書から送られています。この文書を信頼できる場合にのみパスワードを入力してください。
 
-# pdfcraft-JPN: strings the upstream catalog had no Japanese for, and the fork's own.
+# pdfcraft-JPN
 	 ({n} left as they are)	（{n} 件はそのまま）
 	 on page {label}	（ページ {label}）
 	(page {p})	（{p} ページ）
@@ -4008,7 +4011,6 @@ document scrollbar width	Wide	太い
 	Dock navigation rail on Left	ナビゲーションレールを左にドッキング
 	Dock navigation rail on Right	ナビゲーションレールを右にドッキング
 	Document properties (⌘D)	文書のプロパティ（⌘D）
-	Document: {name}	文書: {name}
 	Downsample images	画像をダウンサンプル
 	Drag a guide out of a ruler onto a page; hold Shift as you drop it to put it on every page. Drag it back onto a ruler to remove it, or right-click it for its colour, thickness and label. Guides and the grid are never saved in the PDF.	ルーラーからページにガイドをドラッグします。Shift キーを押したままドロップすると、すべてのページに配置されます。ルーラーまでドラッグして戻すと削除され、右クリックすると色、太さ、ラベルを設定できます。ガイドとグリッドは PDF には保存されません。
 	Drag a guide to move it. Drag it back onto a ruler, or off the page, to remove it.	ガイドをドラッグして移動します。ルーラーまたはページの外にドラッグして戻すと削除されます。
@@ -4703,7 +4705,7 @@ calendar weekday	We	水
 	Open this page	このページを開く
 	Files not searched	検索しなかったファイル
 	No text	テキストなし
-	Could not be read	読み取れません
+	Could not be read	読み取れませんでした
 	New search	新しい検索
 	A folder search is already running	フォルダー内の検索はすでに実行中です
 	Could not start the folder search	フォルダー内の検索を開始できませんでした
@@ -4832,7 +4834,7 @@ calendar weekday	We	水
 	Separator sheet	区切り紙
 	Blank Pages and Separator Sheets	白紙ページと区切り紙
 	Finds the blank pages or the separator sheets of a scanned batch. Check the pages in the pictures, then delete them or split the document there.	スキャンした束から白紙ページまたは区切り紙を探します。サムネイルでページを確認してチェックを付けてから、削除するか、そこで文書を分割します。
-	Look for	探すもの
+	Look for	探す項目
 	QR separator sheets	QR の区切り紙
 	How much stray ink (dust, specks) a blank page may have, in millionths of the page. Higher finds more pages but may take a page with a small mark.	白紙とみなすページに許す汚れ(ほこり・点)の量です(ページの 100 万分の 1 単位)。大きくすると見つかるページが増えますが、小さな書き込みのあるページも含まれることがあります。
 	Ignore the edges	端を無視する
@@ -4867,16 +4869,12 @@ calendar weekday	We	水
 	Remarks	備考
 	No text on these pages (scanned images?): personal information on them is not detected. Run OCR a folder first.	これらのページには文字がありません（スキャン画像の可能性があります）。個人情報は検出できません。先に「フォルダーを一括 OCR」を実行してください。
 	The text of these pages was too large to read whole: a hit may be missing.	これらのページは文字が多すぎて全体を読み取れませんでした。検出漏れがある可能性があります。
-	Could not be read	読み取れませんでした
 	The scan was stopped: later files were not searched.	検索を中止しました。以降のファイルは検索していません。
 	The report reached its limit of hits: later files were not searched.	検出件数が上限に達したため、以降のファイルは検索していません。
 	{hits} items found in {files} files; {skipped} skipped, {failed} could not be read	{files} 件のファイルで {hits} 件を検出しました（スキップ {skipped} 件、読み取れなかったもの {failed} 件）
 	; {n} pages without text were not searched	。文字のない {n} ページは検索していません
 	{ok} redacted copies written and verified, {skipped} skipped, {failed} not redacted	墨消ししたコピーを {ok} 件作成して検証しました（スキップ {skipped} 件、墨消しできなかったもの {failed} 件）
-	Look for	探す項目
 	Show the values	値を表示
-	Check all	すべてチェック
-	Uncheck all	すべてのチェックを外す
 	{n} pages have no text and were not searched (scanned images?). Run OCR a folder first.	{n} ページは文字がないため検索していません（スキャン画像の可能性があります）。先に「フォルダーを一括 OCR」を実行してください。
 	Save report (CSV)…	報告を保存（CSV）…
 	Include the values in the report (masked otherwise)	報告に値をそのまま含める（オフのときは伏せ字）

@@ -11,9 +11,10 @@ use std::sync::{Arc, Mutex};
 use pdfcraft_engine::page_separators::{self, FindSettings, PageFinding};
 use pdfcraft_engine::{DocId, Edit, EditError};
 
-use crate::marks_ui::PageRange;
-use crate::theme::{self, Tokens};
-use crate::{PdfCraftApp, widgets};
+use super::jpn_page_range::PageRange;
+use crate::PdfCraftApp;
+use crate::dialogs::jpn_theme::{self as theme, Tokens};
+use crate::dialogs::jpn_widgets as widgets;
 
 /// What the dialog looks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -345,7 +346,7 @@ fn results(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
         if mode == FindMode::Blank
             && ui.add_enabled_ui(!checked.is_empty(), |ui| widgets::pill_button(ui, tl!("Delete checked pages"), true)).inner.clicked()
         {
-            app.delete_checked_pages();
+            app.delete_checked_pages(ui.ctx());
             close = true;
         }
     });
@@ -436,14 +437,14 @@ impl PdfCraftApp {
     }
 
     /// Delete the checked blank pages: one undoable step.
-    pub fn delete_checked_pages(&mut self) {
+    pub fn delete_checked_pages(&mut self, ctx: &egui::Context) {
         let Some(found) = self.blank_pages.found.take() else { return };
         let pages = found.checked_pages();
         if pages.is_empty() || self.active_ids().map(|(_, id)| id) != Some(found.doc) {
             return;
         }
         let n = pages.len();
-        if self.apply_edit(Edit::DeletePages { pages }) {
+        if self.apply_edit(ctx, Edit::DeletePages { pages }) {
             let lang = crate::i18n::current();
             self.notify(crate::i18n::trn(lang, n as u64, "Deleted {n} blank page.", "Deleted {n} blank pages."));
         }

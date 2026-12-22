@@ -2,9 +2,9 @@
 
 [PdfCraft](https://github.com/storytold/pdfcraft)(Rust 製のオープンソース PDF リーダー/エディター)を、日本語で使いやすくしたフォークです。英語の README は [README.md](README.md) を参照してください。
 
-- 画面はすべて日本語(未翻訳 0 件)
+- 画面は日本語(取り込んだ本家の新しい項目の一部は、まだ英語です)
 - 日本語を PDF に**書き込める**(横書き・**縦書き**・**ルビ**・**縦中横**)
-- **右綴じ**の見開き表示
+- **右綴じ**の文書は、矢印キーが本と同じ向き
 - **和暦**の日付と、文書の中の日付の **和暦/西暦の一括変換**
 - 日本語 OCR(**Windows 標準 OCR** / Tesseract、縦書き対応。モデルを入れれば高精度の **PP-OCRv5** も使えます)
 - **電子印鑑**(名前印・データ印、和暦対応)・ページの境目に押す**契印**・**ビジネス用スタンプ**(承認・社外秘など)
@@ -40,7 +40,7 @@
 1. [ビルドとインストール](#1-ビルドとインストール)
 2. [日本語・縦書きで書き込む](#2-日本語縦書きで書き込む)
 3. [ルビ・縦中横](#3-ルビ縦中横)
-4. [右綴じ(右から左への見開き)](#4-右綴じ右から左への見開き)
+4. [右綴じ(右開きの文書)](#4-右綴じ右開きの文書)
 5. [和暦の日付](#5-和暦の日付)
 6. [日本語 OCR(スキャン PDF の文字認識)](#6-日本語-ocrスキャン-pdf-の文字認識)
 7. [電子印鑑](#7-電子印鑑)
@@ -122,12 +122,10 @@ cargo build --release -p pdfcraft -p pdfcraft-cli
 
 縦書きの中で、**1〜2 桁の数字**と `!!` `!?` `?!` は自動で正立し、横に並べて 1 文字分に収まります(例: 「令和7年12月」の 7 と 12)。3 桁以上の数字は横倒しのままです。
 
-## 4. 右綴じ(右から左への見開き)
+## 4. 右綴じ(右開きの文書)
 
-- 右綴じの PDF(`/ViewerPreferences /Direction /R2L`)を開くと、見開き表示でページが**右から左**に並びます。
 - **←** キーで次のページへ、**→** キーで前のページへ進みます(本と同じ向き)。
-- **ページを整理**画面のサムネイルも右から並び、ドラッグでの並べ替えも右綴じの向きになります。
-- 手動で切り替えるには **表示 ▸ ページ表示 ▸ 右から左へのページ順**。
+- 本家 v0.23.2 の取り込みで、見開きと**ページを整理**画面を右から左に並べる表示はなくなりました。
 - PDF 自体の設定を変えるには **文書のプロパティ ▸ とじ方向 ▸ 右端**。
 
 ## 5. 和暦の日付
@@ -547,7 +545,7 @@ pwsh packaging/windows/package.ps1 -Arch x64
 | 日本語の描画 | `crates/fonts/src/shaped_text.rs`(`is_japanese`)、`shaping.rs`(`shape_japanese` / `shape_japanese_vertical`)。Type 3 フォント + ToUnicode で埋め込み |
 | 縦書き・ルビ・縦中横 | `crates/edit/src/added/vertical.rs`、`crates/edit/src/added/layout/ruby.rs` |
 | 縦書きの抽出 | `crates/render/src/text/device.rs`(`merge_column`) |
-| 右綴じ | `crates/ui-egui/src/canvas/zoom.rs`・`navigation.rs`・`organize.rs` |
+| 右綴じ | `crates/ui-egui/src/canvas/zoom.rs`・`navigation.rs` |
 | 和暦 | `crates/edit/src/era.rs`、`crates/engine/src/dates.rs` |
 | OCR | `crates/ocr/src/windows_ocr.rs`・`blocks.rs`・`tesseract.rs`・`ppocr.rs`、`crates/engine/src/ocr/layer.rs` |
 | MCP 登録 | `apps/pdfcraft-cli/src/mcp_install.rs` |

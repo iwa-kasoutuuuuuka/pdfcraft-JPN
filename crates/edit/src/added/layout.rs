@@ -41,7 +41,8 @@ pub(super) fn wrapped(t: &AddedText) -> Vec<(String, bool, usize)> {
         // Arabic or Hebrew: laid out with the bidirectional algorithm and shaped.
         let rtl_script = para.chars().any(|c| is_arabic(c) || is_hebrew(c));
         // pdfcraft-JPN: Japanese is laid out like Thai (shaped clusters, breaks inside runs).
-        let thai = para.chars().any(is_shaped);
+        let thai = para.chars().any(|c| is_thai(c) || needs_japanese(c));
+        let fallback = t.font_resource.is_none() && para.chars().any(is_inter);
         if thai
             && !rtl_script
             && let Ok(lines) = thai_lines(t, para, width)
@@ -54,7 +55,7 @@ pub(super) fn wrapped(t: &AddedText) -> Vec<(String, bool, usize)> {
         // sum of its words' and shaping stays linear in the paragraph's length. The space is the
         // paragraph's; a space between Latin words is drawn in the item's font, a few hundredths
         // of an em apart.
-        let measure = |s: &str| if rtl_script || thai { shaped_width(t, s, rtl) } else { latin_width(t, s) };
+        let measure = |s: &str| if rtl_script || thai || fallback { shaped_width(t, s, rtl) } else { latin_width(t, s) };
         let space = measure(" ");
         let (mut line, mut line_w) = (String::new(), 0.0);
         // Widths add up (the standard-14 widths have no kerning), so each word is measured once
@@ -208,23 +209,40 @@ pub(super) fn is_hebrew(c: char) -> bool {
     matches!(u32::from(c), 0x0591..=0x05F4 | 0xFB1D..=0xFB4F)
 }
 
-/// The first character of `t` that would be drawn as `?`: outside WinAnsiEncoding and not drawn
-/// with the craft-fonts Arabic (#125) or Hebrew (#128) face, or Arabic or Hebrew that the face can't
-/// draw (or that has no face to draw it). Page-content tools refuse such text; the Add-text editor
-/// keeps it open.
+/// A supported non-WinAnsi character that uses the bundled Inter face; the existing Arabic,
+/// Hebrew and Thai faces retain priority for their own scripts.
+///
+/// pdfcraft-JPN: symbols the Japanese face also has (○, →, ① …) stay with it, at the width
+/// Japanese text sets them; letters and their marks go to Inter.
+pub(super) fn is_inter(c: char) -> bool {
+    !is_arabic(c)
+        && !is_hebrew(c)
+        && !is_thai(c)
+        && !is_bidi_control(c)
+        && !c.is_control()
+        && pdfcraft_fonts::shaped_text::latin_fallback(c)
+        && (c.is_alphabetic() || matches!(c, '\u{0300}'..='\u{036F}') || !pdfcraft_fonts::japanese_has(c))
+}
+
+/// The first character of `t` that neither WinAnsiEncoding nor the available script faces can draw.
+/// Page-content tools refuse such text and the Add-text editor keeps the draft open.
 pub fn first_undrawable(t: &AddedText) -> Option<char> {
     // pdfcraft-JPN: the ruby markup characters aren't drawn; the base and the ruby are.
+    if t.font_resource.is_some() && !t.vertical {
+        return None;
+    }
     if ruby::has_ruby(&t.text) {
         return first_undrawable(&AddedText { text: ruby::without_markup(&t.text), ..t.clone() });
     }
     if t.vertical {
         return super::vertical::first_undrawable_vertical(t);
     }
-    if t.text.chars().any(is_shaped) {
-        if let Some(c) = t.text.chars().find(|c| (is_thai(*c) && !pdfcraft_fonts::thai_has(*c)) || (is_japanese(*c) && !japanese_drawable(*c))) {
+    if t.text.chars().any(|c| is_thai(c) || needs_japanese(c)) {
+        if let Some(c) = t.text.chars().find(|c| (is_thai(*c) && !pdfcraft_fonts::thai_has(*c)) || (needs_japanese(*c) && !japanese_drawable(*c))) {
             return Some(c);
         }
-        let rest = AddedText { text: t.text.chars().filter(|c| !is_thai(*c) && !japanese_drawable(*c)).collect(), ..t.clone() };
+        // Every character that led here is taken out, so this recurses once.
+        let rest = AddedText { text: t.text.chars().filter(|c| !is_thai(*c) && !needs_japanese(*c)).collect(), ..t.clone() };
         return first_undrawable(&rest);
     }
     // Arabic or Hebrew that nothing can draw: there's no face, or the face lacks it.
@@ -253,11 +271,17 @@ fn japanese_drawable(c: char) -> bool {
     is_japanese(c) && !is_arabic(c) && !is_hebrew(c) && !is_bidi_control(c) && pdfcraft_fonts::japanese_has(c)
 }
 
-/// Whether `t` has Arabic or Hebrew that its craft-fonts face draws (so `draw` lays it out with
-/// [`draw_shaped`]).
+/// pdfcraft-JPN: a [`is_japanese`] character that the bundled Inter face doesn't take
+/// ([`is_inter`]), so only the Japanese face can draw it.
+pub(super) fn needs_japanese(c: char) -> bool {
+    is_japanese(c) && !is_inter(c)
+}
+
+/// Whether `t` needs the Arabic, Hebrew, or Inter face on the shaped-text path.
 fn shaped_by_a_face(t: &AddedText) -> bool {
     (pdfcraft_fonts::document_arabic_font().is_some() && t.text.chars().any(is_arabic))
         || (pdfcraft_fonts::document_hebrew_font(false).is_some() && t.text.chars().any(is_hebrew))
+        || t.text.chars().any(is_inter)
 }
 
 /// An Arabic character the face shapes and draws (U+061C, a direction mark, is dropped).
@@ -317,11 +341,30 @@ pub(super) fn shaped_layout(t: &AddedText, line: &str, rtl: bool) -> Result<(Vec
                 Some(ShapedScript::Hebrew)
             } else if is_arabic(c) || (run_rtl && !c.is_alphanumeric() && pdfcraft_fonts::arabic_has(c)) {
                 Some(ShapedScript::Arabic)
+            } else if is_inter(c) {
+                Some(ShapedScript::Latin)
             } else if is_japanese(c) {
                 Some(ShapedScript::Japanese)
             } else {
                 None
             };
+            // A combining mark must stay with its base, including a WinAnsi Latin base that
+            // would otherwise be drawn in the standard font on its own.
+            if script == Some(ShapedScript::Latin)
+                && matches!(u32::from(c), 0x0300..=0x036F)
+                && let Some((None, prior)) = segments.last_mut()
+                && let Some(base) = prior.chars().last().filter(|base| pdfcraft_fonts::latin_has(*base))
+            {
+                prior.pop();
+                if prior.is_empty() {
+                    segments.pop();
+                }
+                match segments.last_mut() {
+                    Some((Some(ShapedScript::Latin), text)) => text.extend([base, c]),
+                    _ => segments.push((Some(ShapedScript::Latin), [base, c].into_iter().collect())),
+                }
+                continue;
+            }
             match segments.last_mut() {
                 Some((kind, s)) if *kind == script => s.push(c),
                 _ => segments.push((script, c.to_string())),
@@ -337,6 +380,9 @@ pub(super) fn shaped_layout(t: &AddedText, line: &str, rtl: bool) -> Result<(Vec
                     ShapedScript::Hebrew => shape_hebrew(&s, run_rtl).map_err(|e| hebrew_error(e, &s))?,
                     ShapedScript::Thai => shape_thai(&s).map_err(|e| thai_error(e, &s))?,
                     ShapedScript::Japanese | ShapedScript::JapaneseSerif => pdfcraft_fonts::shape_japanese(&s).map_err(|e| thai_error(e, &s))?,
+                    ShapedScript::Latin => {
+                        pdfcraft_fonts::shape_latin(&s).map_err(|e| EditError::Invalid(pdfcraft_fonts::shaped_text::latin_message(e, &s)))?
+                    }
                 };
                 Piece::Shaped(shaped)
             } else if run_rtl {

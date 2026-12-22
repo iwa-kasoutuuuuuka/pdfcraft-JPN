@@ -6,11 +6,14 @@
 //! speech and playback on its own thread). Off Windows the commands are hidden
 //! ([`read_aloud::supported`]) and refused.
 
+use craft::ui::contract::{Bind, Entry, Show as _};
+use craft::ui::pickers::Select;
 use egui::{Align2, vec2};
 use pdfcraft_engine::read_aloud::{self, DocumentPassages, Passage, ReadState, Reader, SpeechOptions, VoiceInfo};
 
-use crate::theme;
-use crate::{PdfCraftApp, widgets};
+use crate::PdfCraftApp;
+use crate::dialogs::jpn_theme as theme;
+use crate::dialogs::jpn_widgets as widgets;
 
 /// The Read Out Loud commands, in the order View ▸ Read Out Loud lists them.
 pub(crate) const COMMANDS: &[&str] = &[
@@ -64,7 +67,7 @@ impl PdfCraftApp {
                 let Some((i, doc_id)) = self.active_ids() else { return Some(()) };
                 let Some(doc) = self.session.get(doc_id) else { return Some(()) };
                 let n = doc.info.pages.len();
-                let current = self.views.get(i).map_or(0, |v| v.current).min(n.saturating_sub(1));
+                let current = self.views.get(i).map_or(0, |v| v.current()).min(n.saturating_sub(1));
                 let pages: Vec<usize> = if id == "a11y.read_aloud_page" { vec![current] } else { (current..n).collect() };
                 let passages = DocumentPassages::new(doc.export_source(), &pages);
                 self.start_reading(Box::new(passages));
@@ -99,7 +102,7 @@ impl PdfCraftApp {
             return read_aloud::glyph_passages(page, &text, &glyphs);
         }
         // A column selection or Select All: its text as it was copied.
-        view.selected_text().map(|t| read_aloud::text_passages(view.current, &t)).unwrap_or_default()
+        view.selected_text().map(|t| read_aloud::text_passages(view.current(), &t)).unwrap_or_default()
     }
 
     fn start_reading(&mut self, passages: Box<dyn Iterator<Item = Passage> + Send>) {
@@ -122,7 +125,7 @@ impl PdfCraftApp {
             "a11y.read_aloud_selection" => self
                 .active
                 .and_then(|i| self.views.get(i))
-                .is_some_and(|v| !v.organize && (v.all_text || v.selected_text().is_some_and(|t| !t.is_empty()))),
+                .is_some_and(|v| !v.organize && (v.all_text_active() || v.selected_text().is_some_and(|t| !t.is_empty()))),
             _ => true,
         }
     }
@@ -197,7 +200,7 @@ fn bar(app: &mut PdfCraftApp, ctx: &egui::Context, status: &read_aloud::ReadStat
         },
     );
     if let Some(id) = command {
-        app.execute(id);
+        app.execute(ctx, id);
     }
 }
 
@@ -217,13 +220,14 @@ fn options_window(app: &mut PdfCraftApp, ctx: &egui::Context) {
                 ui.label(tl!("Voice"));
                 let automatic = tl!("Automatic (a Japanese voice for Japanese text)");
                 let list = voices.as_deref().unwrap_or_default();
-                let shown = o.voice.as_ref().and_then(|id| list.iter().find(|v| &v.id == id)).map_or_else(|| automatic.to_string(), voice_label);
-                craft_ui::ComboBox::from_id_salt("read-aloud-voice").selected_text(shown).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut o.voice, None, automatic);
-                    for v in list {
-                        ui.selectable_value(&mut o.voice, Some(v.id.clone()), voice_label(v));
-                    }
-                });
+                // 0 is the automatic choice, 1.. the installed voices.
+                let entries: Vec<Entry<usize>> = std::iter::once(Entry::new(0, automatic))
+                    .chain(list.iter().enumerate().map(|(i, v)| Entry::new(i + 1, voice_label(v))))
+                    .collect();
+                let at = o.voice.as_ref().and_then(|id| list.iter().position(|v| &v.id == id)).map_or(0, |i| i + 1);
+                if let Some(chosen) = Select::new(tl!("Voice"), Bind::given(at), &entries).show(ui).value() {
+                    o.voice = chosen.checked_sub(1).and_then(|i| list.get(i)).map(|v| v.id.clone());
+                }
             });
             match &voices {
                 Err(e) => {
@@ -268,17 +272,17 @@ mod tests {
     use craft_menu::CommandRef;
 
     fn app() -> PdfCraftApp {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
+        let mut app = PdfCraftApp::for_unit_tests();
+        app.set_option(&egui::Context::default(), "language", "en").unwrap();
         let pdf = pdfcraft_engine::Session::new().create_from_text("t", "Hello. This is read aloud.").unwrap();
-        app.open_bytes("a.pdf", None, pdf.to_vec()).unwrap();
+        app.open_bytes(&egui::Context::default(), "a.pdf", None, pdf.to_vec()).unwrap();
         // Never audible in tests.
         app.read_aloud.options.volume = 0.0;
         app
     }
 
-    fn toast(app: &PdfCraftApp) -> String {
-        app.toast.as_ref().map(|t| t.0.clone()).unwrap_or_default()
+    fn toast(app: &mut PdfCraftApp) -> String {
+        crate::notices::texts(app, &egui::Context::default()).join("; ")
     }
 
     /// View ▸ Read Out Loud and the palette offer it only where it runs.
@@ -300,29 +304,30 @@ mod tests {
     fn read_aloud_commands_run_and_explain_themselves() {
         let mut app = app();
         if !read_aloud::supported() {
-            assert!(!app.execute("a11y.read_aloud_page"));
-            assert!(toast(&app).contains("needs Windows"), "{}", toast(&app));
+            assert!(!app.execute(&egui::Context::default(), "a11y.read_aloud_page"));
+            let said = toast(&mut app);
+            assert!(said.contains("needs Windows"), "{said}");
             return;
         }
-        assert!(!app.execute("a11y.read_aloud_pause"));
-        assert_eq!(toast(&app), "Nothing is being read aloud");
-        assert!(!app.execute("a11y.read_aloud_selection"));
-        assert_eq!(toast(&app), "Select the text to read first");
-        assert!(app.execute("a11y.read_aloud_options"));
+        assert!(!app.execute(&egui::Context::default(), "a11y.read_aloud_pause"));
+        assert_eq!(toast(&mut app), "Nothing is being read aloud");
+        assert!(!app.execute(&egui::Context::default(), "a11y.read_aloud_selection"));
+        assert_eq!(toast(&mut app), "Select the text to read first");
+        assert!(app.execute(&egui::Context::default(), "a11y.read_aloud_options"));
         assert!(app.read_aloud.options_open);
         if read_aloud::voices().unwrap_or_default().is_empty() {
             eprintln!("skipping the reading: no Windows speech voice installed");
             return;
         }
-        assert!(app.execute("a11y.read_aloud_page"));
+        assert!(app.execute(&egui::Context::default(), "a11y.read_aloud_page"));
         assert!(app.read_aloud.reader.is_some());
         if app.read_aloud.running() {
-            assert!(app.execute("a11y.read_aloud_pause"));
-            assert!(app.execute("a11y.read_aloud_stop"));
+            assert!(app.execute(&egui::Context::default(), "a11y.read_aloud_pause"));
+            assert!(app.execute(&egui::Context::default(), "a11y.read_aloud_stop"));
         }
         assert!(app.read_aloud.reader.is_none() || !app.read_aloud.running());
         // From this page to the end, then stopped.
-        assert!(app.execute("a11y.read_aloud_to_end"));
-        assert!(app.execute("a11y.read_aloud_stop") || !app.read_aloud.running());
+        assert!(app.execute(&egui::Context::default(), "a11y.read_aloud_to_end"));
+        assert!(app.execute(&egui::Context::default(), "a11y.read_aloud_stop") || !app.read_aloud.running());
     }
 }

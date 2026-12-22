@@ -11,9 +11,6 @@ use crate::{CombineLock, PdfCraftApp};
 /// Asks for the password of a picked file before its pages are used.
 pub struct SourcePrompt {
     pub name: String,
-    pub input: String,
-    /// What is typed is shown instead of masked.
-    pub show: bool,
     pub error: Option<String>,
     /// Which password the file needs next.
     pub lock: CombineLock,
@@ -72,7 +69,7 @@ impl InsertRun {
 
 /// The password `bytes` needs before its pages can be copied; `None` when a password wouldn't help
 /// (or none is needed).
-pub(super) fn needed_password(bytes: &Arc<Vec<u8>>) -> Option<CombineLock> {
+pub(crate) fn needed_password(bytes: &Arc<Vec<u8>>) -> Option<CombineLock> {
     match pdfcraft_engine::combine_source_check(bytes, None) {
         Err(SourceProblem::Password | SourceProblem::WrongPassword) => Some(CombineLock::Open),
         Err(SourceProblem::NotPermitted) => Some(CombineLock::Permissions),
@@ -82,14 +79,14 @@ pub(super) fn needed_password(bytes: &Arc<Vec<u8>>) -> Option<CombineLock> {
 
 impl PdfCraftApp {
     /// Ask for the password of the file whose pages replace the selected ones.
-    pub(super) fn ask_replace_password(&mut self, name: String, bytes: Arc<Vec<u8>>, lock: CombineLock) {
+    pub(crate) fn ask_replace_password(&mut self, name: String, bytes: Arc<Vec<u8>>, lock: CombineLock) {
         self.ask_source_password(LockedFile { name, bytes, lock, at: 0 }, Then::Replace);
     }
 
     fn ask_source_password(&mut self, file: LockedFile, then: Then) {
         let target = self.pick_target(self.active_ids().map(|(_, id)| id));
         let LockedFile { name, bytes, lock, .. } = file;
-        self.source_prompt = Some(SourcePrompt { name, input: String::new(), show: false, error: None, lock, bytes, target, then });
+        self.source_prompt = Some(SourcePrompt { name, error: None, lock, bytes, target, then });
     }
 
     /// Select what Insert pages has inserted so far, then ask for the next protected file's
@@ -107,7 +104,14 @@ impl PdfCraftApp {
     }
 
     /// Insert all pages of `bytes` at `at`. Returns how many, or `None` (the user is told why).
-    pub(super) fn insert_source(&mut self, name: String, bytes: Arc<Vec<u8>>, at: usize, password: Option<SourcePassword>) -> Option<usize> {
+    pub(super) fn insert_source(
+        &mut self,
+        ctx: &egui::Context,
+        name: String,
+        bytes: Arc<Vec<u8>>,
+        at: usize,
+        password: Option<SourcePassword>,
+    ) -> Option<usize> {
         let pages = match self.session.page_count_of(&name, &bytes, password.as_ref()) {
             Ok(pages) => pages,
             Err(e) => {
@@ -116,7 +120,7 @@ impl PdfCraftApp {
             }
         };
         let edit = Edit::InsertPagesFrom { name, bytes, pages: None, at, field_conflicts: pdfcraft_engine::FieldConflicts::Rename, password };
-        self.apply_edit(edit).then_some(pages)
+        self.apply_edit(ctx, edit).then_some(pages)
     }
 
     /// Leave a file out. The protected files picked with it are still asked for.
@@ -130,7 +134,7 @@ impl PdfCraftApp {
     }
 
     /// Answer the password prompt of a picked file (`None` leaves the file out).
-    pub fn submit_source_password(&mut self, password: Option<String>) {
+    pub fn submit_source_password(&mut self, ctx: &egui::Context, password: Option<String>) {
         let Some(mut p) = self.source_prompt.take() else { return };
         let Some(password) = password else {
             self.skip_source(p);
@@ -141,13 +145,11 @@ impl PdfCraftApp {
             // It opens, but its pages may not be copied: that takes the permissions password.
             Err(SourceProblem::NotPermitted) if p.lock == CombineLock::Open => {
                 p.lock = CombineLock::Permissions;
-                p.input.clear();
                 p.error = None;
                 self.source_prompt = Some(p);
                 return;
             }
             Err(SourceProblem::NotPermitted | SourceProblem::Password | SourceProblem::WrongPassword) => {
-                p.input.clear();
                 p.error = Some("Incorrect password. Try again.".to_string());
                 self.source_prompt = Some(p);
                 return;
@@ -164,9 +166,9 @@ impl PdfCraftApp {
         }
         let password = Some(SourcePassword::from(password.as_str()));
         match p.then {
-            Then::Replace => self.open_replace_dialog(p.name, p.bytes, password),
+            Then::Replace => self.open_replace_dialog(ctx, p.name, p.bytes, password),
             Then::Insert { at, mut run } => {
-                if let Some(pages) = self.insert_source(p.name, p.bytes, at, password) {
+                if let Some(pages) = self.insert_source(ctx, p.name, p.bytes, at, password) {
                     run.inserted(pages);
                     // The files still waiting were picked after this one, so they move along.
                     for file in &mut run.locked {

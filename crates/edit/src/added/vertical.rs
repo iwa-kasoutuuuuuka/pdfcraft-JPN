@@ -430,6 +430,7 @@ mod tests {
 
     fn item(text: &str, rect: [f64; 4]) -> AddedText {
         AddedText {
+            font_resource: None,
             vertical: true,
             rect,
             text: text.into(),

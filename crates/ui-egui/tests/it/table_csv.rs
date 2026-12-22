@@ -1,12 +1,15 @@
 //! Scan & OCR ▸ Export tables to CSV in the real shell (egui_kittest).
 
+use std::path::Path;
 use std::sync::Arc;
 
+use crate::support::AppHarness as _;
+use craft::host::{InlineJobs, Picked, ScriptedFiles};
 use egui_kittest::Harness;
 use pdfcraft_engine::ocr::PlacedWord;
 use pdfcraft_engine::table_csv::CsvLayout;
 use pdfcraft_engine::{Edit, Session};
-use pdfcraft_ui_egui::{Dialog, PdfCraftApp};
+use pdfcraft_ui_egui::Dialog;
 
 /// One blank 200 x 300 pt page.
 fn blank() -> Vec<u8> {
@@ -49,34 +52,35 @@ fn table_pdf() -> Vec<u8> {
 
 #[test]
 fn export_tables_to_csv_writes_the_chosen_file() {
-    let dir = std::env::temp_dir().join(format!("pdfcraft-table-csv-ui-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let target = dir.join("表.csv");
-    let pick = target.to_string_lossy().into_owned();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
-        app.open_bytes("t.pdf", None, table_pdf()).unwrap();
+    let target = Path::new("/out/表.csv");
+    let files = Arc::new(ScriptedFiles::answering([Picked::Paths(vec![target.into()]), Picked::Paths(vec![target.into()])]));
+    let service = files.clone();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::test_app(crate::support::host_with(Arc::new(InlineJobs), service));
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+        app.open_bytes(&cc.egui_ctx, "t.pdf", None, table_pdf()).unwrap();
         app.run_inline = true;
-        app.pick_override = Some(vec![pick]);
         app
     });
     h.run_steps(4);
-    assert!(h.state_mut().execute("ocr.export_tables_csv"));
+    assert!(h.execute("ocr.export_tables_csv"));
     h.run_steps(2);
     assert!(matches!(h.state().dialog, Some(Dialog::ExportTablesCsv)), "{:?}", h.state().dialog);
     h.state_mut().table_csv_draft.ocr_if_needed = false;
     h.state_mut().table_csv_draft.layout = CsvLayout::OneFile;
-    h.state_mut().start_table_csv_export();
-    h.run_steps(4);
-    assert_eq!(std::fs::read_to_string(&target).unwrap(), "\u{feff}氏名,年齢\r\n山田,30\r\n");
-    let toast = h.state().toast.clone().map(|t| t.0).unwrap_or_default();
+    let ctx = h.ctx.clone();
+    h.state_mut().start_table_csv_export(&ctx);
+    let written = files.clone();
+    crate::support::wait_until(&mut h, "the CSV file", move |_| written.file(target).is_some());
+    h.run_steps(2);
+    assert_eq!(String::from_utf8(files.file(target).unwrap()).unwrap(), "\u{feff}氏名,年齢\r\n山田,30\r\n");
+    let toast = crate::support::shown_notice(&h).unwrap_or_default();
     assert!(toast.starts_with("Exported 1 tables as 1 CSV files"), "{toast}");
     // One file per table, beside the chosen name.
-    h.state_mut().pick_override = Some(vec![target.to_string_lossy().into_owned()]);
     h.state_mut().table_csv_draft.layout = CsvLayout::PerTable;
-    h.state_mut().start_table_csv_export();
-    h.run_steps(4);
-    assert!(dir.join("表_p1_t1.csv").exists());
+    let ctx = h.ctx.clone();
+    h.state_mut().start_table_csv_export(&ctx);
+    let written = files.clone();
+    crate::support::wait_until(&mut h, "the per-table file", move |_| written.file(Path::new("/out/表_p1_t1.csv")).is_some());
 }

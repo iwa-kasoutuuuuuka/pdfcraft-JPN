@@ -6,7 +6,7 @@ use pdfcraft_forms::af::{JaWidth, convert_japanese, japanese_keystroke_js};
 use pdfcraft_js::{DocInfo, Event, Limits, run};
 
 fn run_keystroke(js: &str, value: &str, will_commit: bool) -> String {
-    let doc = DocInfo { file_name: "form.pdf".into(), num_pages: 1, page: 0, info: Vec::new(), xfa: false, highlight: false };
+    let doc = DocInfo { file_name: "form.pdf".into(), num_pages: 1, page: 0, info: Vec::new(), xfa: false, ..Default::default() };
     let mut ev = Event::field("Keystroke", "kana", value);
     ev.will_commit = will_commit;
     let o = run(js, &ev, &doc, &[], &[], Limits::default());
