@@ -11,10 +11,11 @@ use std::time::{Duration, Instant};
 
 use pdfcraft_engine::ocr::ppocr_install::{self, Fetch, InstallError};
 
+use crate::PdfCraftApp;
+use crate::dialogs::jpn_theme::Tokens;
+use crate::dialogs::jpn_widgets as widgets;
 use crate::dialogs::preferences::PrefSearchContext;
 use crate::i18n::fmt;
-use crate::theme::Tokens;
-use crate::{PdfCraftApp, widgets};
 
 /// Makes the fetcher of one download.
 pub type MakeFetch = Arc<dyn Fn() -> Result<Arc<dyn Fetch>, String> + Send + Sync>;
@@ -99,7 +100,7 @@ impl PdfCraftApp {
         let files = ppocr_install::files();
         let state = Arc::new(Mutex::new(State { total: ppocr_install::total_size(&files), ..Default::default() }));
         let run = Run { fetch: fetch.clone(), cancel: Arc::new(AtomicBool::new(false)), state: state.clone() };
-        let (cancel, ctx) = (run.cancel.clone(), self.ctx.clone());
+        let (cancel, wake) = (run.cancel.clone(), self.wake.clone());
         let work = move || {
             let mut painted = Instant::now();
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -108,9 +109,9 @@ impl PdfCraftApp {
                     (s.done, s.total) = (done, total);
                     drop(s);
                     // A few times a second: it is called for every piece received.
-                    if let Some(ctx) = ctx.as_ref().filter(|_| painted.elapsed() > Duration::from_millis(150)) {
+                    if painted.elapsed() > Duration::from_millis(150) {
                         painted = Instant::now();
-                        ctx.request_repaint();
+                        wake.wake();
                     }
                     !cancel.load(Ordering::SeqCst)
                 })
@@ -118,9 +119,7 @@ impl PdfCraftApp {
             }))
             .unwrap_or_else(|_| Err(InstallError::Io(root.display().to_string(), "the download stopped unexpectedly".into())));
             state.lock().unwrap_or_else(|e| e.into_inner()).result = Some(result);
-            if let Some(ctx) = &ctx {
-                ctx.request_repaint();
-            }
+            wake.wake();
         };
         match std::thread::Builder::new().name("model-download".into()).spawn(work) {
             Ok(_) => self.ocr_models.run = Some(run),

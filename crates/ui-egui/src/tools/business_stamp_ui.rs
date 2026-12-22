@@ -12,15 +12,14 @@ use egui::Ui;
 use pdfcraft_engine::seal::DEFAULT_SEAL_COLOR;
 use pdfcraft_engine::seal::business::{
     BUSINESS_STAMP_WORDS, BusinessStampSpec, DEFAULT_BUSINESS_STAMP_SIZE, MAX_BUSINESS_STAMP_NAME_CHARS, MAX_BUSINESS_STAMP_WORD_CHARS, StampFrame,
-    business_stamp_edit, business_stamp_pdf,
+    business_stamp_pdf,
 };
 use serde::{Deserialize, Serialize};
 
-use crate::canvas::{DocView, PageToolContext};
-use crate::page_cursor::Layer;
+use crate::dialogs::jpn_theme::Tokens;
+use crate::dialogs::jpn_widgets as widgets;
 use crate::stamps_ui::CustomStamp;
-use crate::theme::Tokens;
-use crate::{PdfCraftApp, QuickTool, widgets};
+use crate::{PdfCraftApp, QuickTool};
 
 /// The fields of a business stamp, as the palette edits them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -239,29 +238,6 @@ fn use_stamp(app: &mut PdfCraftApp, today: (i64, u32, u32)) {
         }
     };
     app.quick_tool = QuickTool::CustomStamp(at);
-}
-
-/// A business stamp on one page: a click that nobody holds (`free`) places it centred on the
-/// click, dated `today` when it has a date line. `Ok(true)` once one is placed; `Err` says why it
-/// can't be drawn.
-pub(crate) fn place(
-    cx: PageToolContext<'_>,
-    stamp: &BusinessDraft,
-    today: (i64, u32, u32),
-    author: &str,
-    free: bool,
-    view: &mut DocView,
-) -> Result<bool, String> {
-    let PageToolContext { resp, xf, ptr, page, info, .. } = cx;
-    let (Some(p), Some(page_info)) = (ptr.within(xf.rect), info.pages.get(page)) else { return Ok(false) };
-    view.cursor.claim(Layer::ToolArea, egui::CursorIcon::Crosshair);
-    if !(free && resp.clicked()) {
-        return Ok(false);
-    }
-    let (vx, vy) = xf.screen_to_view(p);
-    let u = page_info.view_to_user(vx, vy);
-    view.pending_edit = Some(business_stamp_edit(&stamp.spec(today), page, page_info, [f64::from(u[0]), f64::from(u[1])], author)?);
-    Ok(true)
 }
 
 #[cfg(test)]

@@ -5,13 +5,15 @@
 //! The reading and copying are `pdfcraft_engine::filing`, on a worker thread. Nothing is copied
 //! until the user presses Copy after reviewing; the originals are only read.
 
+use craft::host::PickRequest;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use pdfcraft_engine::filing::{self, ApplyOptions, ApplyReport, ExtractOptions, FolderFields, Row, RowStatus};
 
-use crate::theme::{self, Tokens};
-use crate::{PdfCraftApp, widgets};
+use crate::PdfCraftApp;
+use crate::dialogs::jpn_theme::{self as theme, Tokens};
+use crate::dialogs::jpn_widgets as widgets;
 
 /// The longest list of names kept in the settings, in bytes.
 pub(crate) const MAX_LIST_BYTES: usize = 512 * 1024;
@@ -242,8 +244,9 @@ fn choose(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     });
     #[cfg(not(target_arch = "wasm32"))]
     if pick_folder {
-        let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Choose the folder of invoices and receipts").to_string());
-        app.ask_one(crate::pickers::Ask::Folder(dialog), None, |app, dir| app.filing.folder = Some(dir));
+        app.pick_first(PickRequest::folder("filing.source").title(tl!("Choose the folder of invoices and receipts")), None, |app, _, dir| {
+            app.filing.folder = Some(dir)
+        });
     }
     #[cfg(target_arch = "wasm32")]
     let _ = pick_folder;
@@ -350,8 +353,9 @@ fn review(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     }
     #[cfg(not(target_arch = "wasm32"))]
     if pick_output {
-        let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Choose a folder for the renamed copies").to_string());
-        app.ask_one(crate::pickers::Ask::Folder(dialog), None, |app, dir| app.filing.output_dir = Some(dir));
+        app.pick_first(PickRequest::folder("filing.output").title(tl!("Choose a folder for the renamed copies")), None, |app, _, dir| {
+            app.filing.output_dir = Some(dir)
+        });
     }
     #[cfg(target_arch = "wasm32")]
     let _ = pick_output;
@@ -413,9 +417,11 @@ impl PdfCraftApp {
         let run = Arc::new(Mutex::new(FilingRun::default()));
         self.filing.run = Some(run.clone());
         let lang = crate::i18n::current();
+        let wake = self.wake.clone();
         let job = move || {
             crate::i18n::set_current(lang);
             work(run);
+            wake.wake();
         };
         if self.run_inline {
             job();
@@ -498,12 +504,7 @@ impl PdfCraftApp {
         let Some(run) = self.filing.run.clone() else { return };
         let taken = run.lock().ok().map(|mut r| (r.read.take(), r.copied.take()));
         let (read, copied) = match taken {
-            Some((None, None)) | None => {
-                if let Some(ctx) = &self.ctx {
-                    ctx.request_repaint_after(std::time::Duration::from_millis(250));
-                }
-                return;
-            }
+            Some((None, None)) | None => return,
             Some(both) => both,
         };
         self.filing.run = None;

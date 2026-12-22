@@ -5,6 +5,7 @@
 //! The logic is `pdfcraft_engine::redact_folder`; this is the dialog and the background runs. The
 //! dialog always says what the scan cannot find (text in images, text OCR misread).
 
+use craft::host::{PickRequest, WriteIntent};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -12,8 +13,9 @@ use std::sync::{Arc, Mutex};
 use pdfcraft_engine::redact_folder::{self, ApplyReport, ApplyStatus, CsvLabels, RedactFolderOptions, ScanReport, ScanStatus};
 use pdfcraft_engine::{PII_CATEGORIES, PII_DEFAULT_CATEGORIES, PiiCategory};
 
-use crate::theme::{self, Tokens};
-use crate::{PdfCraftApp, widgets};
+use crate::PdfCraftApp;
+use crate::dialogs::jpn_theme::{self as theme, Tokens};
+use crate::dialogs::jpn_widgets as widgets;
 
 /// What a finished run handed back.
 pub enum Outcome {
@@ -238,8 +240,9 @@ fn options_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     });
     #[cfg(not(target_arch = "wasm32"))]
     if pick_folder {
-        let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Choose the folder of PDF files").to_string());
-        app.ask_one(crate::pickers::Ask::Folder(dialog), None, |app, dir| app.redact_folder.folder = Some(dir));
+        app.pick_first(PickRequest::folder("redact_folder.source").title(tl!("Choose the folder of PDF files")), None, |app, _, dir| {
+            app.redact_folder.folder = Some(dir)
+        });
     }
     #[cfg(target_arch = "wasm32")]
     let _ = pick_folder;
@@ -358,12 +361,14 @@ fn scan_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     {
         if pick_output {
-            let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Choose a folder for the redacted copies").to_string());
-            app.ask_one(crate::pickers::Ask::Folder(dialog), None, |app, dir| app.redact_folder.output_dir = Some(dir));
+            app.pick_first(PickRequest::folder("redact_folder.output").title(tl!("Choose a folder for the redacted copies")), None, |app, _, dir| {
+                app.redact_folder.output_dir = Some(dir)
+            });
         }
         if save_report {
-            let dialog = rfd::AsyncFileDialog::new().add_filter("CSV", &["csv"]).set_file_name(format!("{}.csv", tl!("personal-information-report")));
-            app.ask_one(crate::pickers::Ask::Save(dialog), None, |app, path| app.save_redact_folder_report(&path));
+            let request =
+                PickRequest::save("redact_folder.report").filter("CSV", &["csv"]).file_name(format!("{}.csv", tl!("personal-information-report")));
+            app.pick_first(request, None, |app, _, path| app.save_redact_folder_report(&path));
         }
     }
     #[cfg(target_arch = "wasm32")]
@@ -420,12 +425,14 @@ impl PdfCraftApp {
         self.redact_folder.run = Some(run.clone());
         self.redact_folder.error = None;
         let lang = crate::i18n::current();
+        let wake = self.wake.clone();
         let job = move || {
             crate::i18n::set_current(lang);
             let outcome = work(run.clone());
             if let Ok(mut r) = run.lock() {
                 r.result = Some(outcome);
             }
+            wake.wake();
         };
         if self.run_inline {
             job();
@@ -473,6 +480,7 @@ impl PdfCraftApp {
             return;
         }
         self.redact_folder.applied = None;
+        let host = self.host.clone();
         self.spawn_redact_folder(move |run| {
             let outcome = pdfcraft_engine::guard(|| {
                 redact_folder::apply(
@@ -483,7 +491,7 @@ impl PdfCraftApp {
                         if let Some(dir) = path.parent() {
                             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
                         }
-                        crate::editing::write_atomically(&path.to_string_lossy(), bytes).map_err(|e| format!("{}: {e}", path.display()))
+                        host.files().write(path, bytes, WriteIntent::SaveAs).map(|_| ()).map_err(|e| format!("{}: {e}", path.display()))
                     },
                     |p| progress(&run, p),
                 )
@@ -497,8 +505,8 @@ impl PdfCraftApp {
     pub fn save_redact_folder_report(&mut self, path: &Path) {
         let Some(report) = &self.redact_folder.scan else { return };
         let bytes = redact_folder::report_csv(report, self.redact_folder.report_values, &csv_labels());
-        match crate::editing::write_atomically(&path.to_string_lossy(), &bytes) {
-            Ok(()) => self.notify(crate::i18n::fmt(tl!("Saved the report as {name}"), &[("name", &file_name(path))])),
+        match self.host.files().write(path, &bytes, WriteIntent::SaveAs) {
+            Ok(_) => self.notify(crate::i18n::fmt(tl!("Saved the report as {name}"), &[("name", &file_name(path))])),
             Err(e) => self.notify(format!("{}: {e}", path.display())),
         }
     }
@@ -507,12 +515,7 @@ impl PdfCraftApp {
     pub(crate) fn poll_redact_folder(&mut self) {
         let Some(run) = self.redact_folder.run.clone() else { return };
         let result = run.lock().ok().and_then(|mut r| r.result.take());
-        let Some(result) = result else {
-            if let Some(ctx) = &self.ctx {
-                ctx.request_repaint_after(std::time::Duration::from_millis(250));
-            }
-            return;
-        };
+        let Some(result) = result else { return };
         self.redact_folder.run = None;
         let notice = match result {
             Outcome::Scan(Ok(report)) => {

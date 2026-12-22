@@ -5,7 +5,8 @@
 use pdfcraft_engine::DocId;
 use pdfcraft_engine::era_dates::{Calendar, Conversion, DateSource, DocumentDate};
 
-use crate::{PdfCraftApp, widgets};
+use crate::PdfCraftApp;
+use crate::dialogs::jpn_widgets as widgets;
 
 #[derive(Default)]
 pub(crate) struct Draft {
@@ -107,20 +108,20 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp) -> bool {
         close = ui.button(tl!("Close")).clicked();
     });
     if convert {
-        convert_picked(app);
+        convert_picked(ui.ctx(), app);
     }
     close
 }
 
 /// Convert the picked dates as one undoable edit and say what was left unchanged.
-fn convert_picked(app: &mut PdfCraftApp) {
+fn convert_picked(ctx: &egui::Context, app: &mut PdfCraftApp) {
     let Some((_, id)) = app.active_ids() else { return };
     let chosen: Vec<DocumentDate> =
         app.date_convert_draft.hits.iter().zip(&app.date_convert_draft.picked).filter(|(_, p)| **p).map(|(h, _)| h.clone()).collect();
     let Some(doc) = app.session.get(id) else { return };
     let plan = doc.date_conversion(&chosen);
     let applied = match plan.edit {
-        Some(edit) => app.apply_edit(edit),
+        Some(edit) => app.apply_edit(ctx, edit),
         None => true,
     };
     let mut message = if applied {

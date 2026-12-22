@@ -34,16 +34,21 @@ pub enum ShapedScript {
     /// Japanese in the serif document face (Shippori Mincho or BIZ UDMincho), for vertical
     /// documents set in Mincho (縦書き文書). pdfcraft-JPN.
     JapaneseSerif,
+    /// Latin, Greek and Cyrillic letters in the bundled Inter face
+    /// ([`crate::document_latin_fonts`]), which every build has: for the ones WinAnsiEncoding
+    /// lacks, beside the standard font that draws the rest.
+    Latin,
 }
 
 impl ShapedScript {
-    pub fn font(self) -> Option<&'static crate::CraftFont> {
+    pub fn font(self) -> Option<&'static crate::EmbeddedFace> {
         match self {
             Self::Arabic => crate::document_arabic_font(),
             Self::Hebrew => crate::document_hebrew_font(false),
             Self::Thai => crate::document_thai_font(),
             Self::Japanese => crate::document_japanese_font_for_style(false, false),
             Self::JapaneseSerif => crate::document_japanese_font_for_style(true, false),
+            Self::Latin => crate::document_latin_fonts(false).into_iter().next(),
         }
     }
 }
@@ -54,12 +59,14 @@ fn face(script: ShapedScript) -> Option<&'static (FontRef<'static>, ShaperData)>
     static THAI: OnceLock<Option<(FontRef<'static>, ShaperData)>> = OnceLock::new();
     static JAPANESE: OnceLock<Option<(FontRef<'static>, ShaperData)>> = OnceLock::new();
     static JAPANESE_SERIF: OnceLock<Option<(FontRef<'static>, ShaperData)>> = OnceLock::new();
+    static LATIN: OnceLock<Option<(FontRef<'static>, ShaperData)>> = OnceLock::new();
     let cache = match script {
         ShapedScript::Arabic => &FACE,
         ShapedScript::Hebrew => &HEBREW,
         ShapedScript::Thai => &THAI,
         ShapedScript::Japanese => &JAPANESE,
         ShapedScript::JapaneseSerif => &JAPANESE_SERIF,
+        ShapedScript::Latin => &LATIN,
     };
     cache
         .get_or_init(|| {
@@ -139,6 +146,38 @@ pub fn shape_japanese_vertical_styled(text: &str, serif: bool) -> Result<Vec<Sha
     shape_script_dir(text, Direction::TopToBottom, if serif { ShapedScript::JapaneseSerif } else { ShapedScript::Japanese })
 }
 
+/// Whether the bundled Inter face has a glyph for `c`.
+pub fn latin_has(c: char) -> bool {
+    face(ShapedScript::Latin).is_some_and(|(font, _)| font.charmap().map(c).is_some_and(|g| g.to_u32() != 0))
+}
+
+/// Shape a left-to-right run of Latin, Greek or Cyrillic `text` with the bundled Inter face,
+/// accents and other marks kept with their letter. [`GlyphError::Missing`] when the face lacks a
+/// character.
+pub fn shape_latin(text: &str) -> Result<Vec<ShapedCluster>, GlyphError> {
+    shape_script(text, false, ShapedScript::Latin)
+}
+
+/// The scripts the bundled face's runs are shaped as.
+#[derive(Clone, Copy, PartialEq)]
+enum LatinRun {
+    Latin,
+    Greek,
+    Cyrillic,
+}
+
+/// The script of a run for the bundled face: that of its first Greek or Cyrillic letter, else
+/// Latin.
+fn latin_run(text: &str) -> LatinRun {
+    text.chars()
+        .find_map(|c| match u32::from(c) {
+            0x0370..=0x03FF | 0x1F00..=0x1FFF => Some(LatinRun::Greek),
+            0x0400..=0x052F | 0x1C80..=0x1C8F | 0x2DE0..=0x2DFF | 0xA640..=0xA69F => Some(LatinRun::Cyrillic),
+            _ => None,
+        })
+        .unwrap_or(LatinRun::Latin)
+}
+
 fn shape_script(text: &str, rtl: bool, kind: ShapedScript) -> Result<Vec<ShapedCluster>, GlyphError> {
     shape_script_dir(text, if rtl { Direction::RightToLeft } else { Direction::LeftToRight }, kind)
 }
@@ -156,12 +195,17 @@ fn shape_script_dir(text: &str, direction: Direction, kind: ShapedScript) -> Res
         ShapedScript::Hebrew => script::HEBREW,
         ShapedScript::Thai => script::THAI,
         ShapedScript::Japanese | ShapedScript::JapaneseSerif => script::HAN,
+        ShapedScript::Latin => match latin_run(text) {
+            LatinRun::Greek => script::GREEK,
+            LatinRun::Cyrillic => script::CYRILLIC,
+            LatinRun::Latin => script::LATIN,
+        },
     });
-    // Preserve the historical Arabic per-character mapping; Hebrew and Thai marks stay with their
-    // base. Japanese is one character per cluster, so a line can break between any two.
+    // Preserve the historical Arabic per-character mapping; Hebrew, Thai and Latin marks stay with
+    // their base. Japanese is one character per cluster, so a line can break between any two.
     buffer.set_cluster_level(match kind {
         ShapedScript::Arabic | ShapedScript::Japanese | ShapedScript::JapaneseSerif => BufferClusterLevel::Characters,
-        ShapedScript::Hebrew | ShapedScript::Thai => BufferClusterLevel::MonotoneGraphemes,
+        ShapedScript::Hebrew | ShapedScript::Thai | ShapedScript::Latin => BufferClusterLevel::MonotoneGraphemes,
     });
     let shaped = shaper.shape(buffer, ShapeOptions::new());
     // Clusters are byte offsets into `text`; a cluster shows the characters up to the next one.

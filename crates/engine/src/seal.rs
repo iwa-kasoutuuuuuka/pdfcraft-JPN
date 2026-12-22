@@ -222,6 +222,7 @@ pub(crate) fn missing_font(text: &str) -> Option<String> {
 
 pub(crate) fn item(text: &str, rect: [f64; 4], size: f64, vertical: bool, bold: bool, color: [f64; 3]) -> AddedText {
     AddedText {
+        font_resource: None,
         rect,
         text: text.into(),
         family: Family::Helvetica,

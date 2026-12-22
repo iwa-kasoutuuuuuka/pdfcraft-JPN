@@ -5,15 +5,20 @@
 //! and the worker thread. Progress and the result go through the same notice-bar channel as the
 //! other exports (`export_status`).
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+#[cfg(not(target_arch = "wasm32"))]
+use craft::host::PickRequest;
+use craft::host::WriteIntent;
+use craft::host::queue::Priority;
 
 use egui::{Align, Layout};
 use pdfcraft_engine::table_csv::{CsvLayout, TableCsvOptions};
 
-use crate::file_filter::AddFilterAnyCase as _;
-use crate::marks_ui::PageRange;
-use crate::theme::{self, Tokens};
-use crate::{PdfCraftApp, widgets};
+use super::jpn_page_range::PageRange;
+use crate::dialogs::jpn_theme::{self as theme, Tokens};
+use crate::dialogs::jpn_widgets as widgets;
+use crate::{JobCount, PdfCraftApp};
 
 pub use crate::table_xlsx_ui::TableFormat;
 
@@ -102,12 +107,12 @@ fn per_table_path(path: &std::path::Path, table: &pdfcraft_engine::table_csv::Fo
 
 impl PdfCraftApp {
     /// Ask where to save, then export the tables of the active document in the background.
-    pub fn start_table_csv_export(&mut self) {
+    pub fn start_table_csv_export(&mut self, ctx: &egui::Context) {
         if self.table_csv_draft.format == TableFormat::Xlsx {
-            self.start_table_xlsx_export();
+            self.start_table_xlsx_export(ctx);
             return;
         }
-        if !self.commit_form_typing() {
+        if !self.commit_form_typing(ctx) {
             return;
         }
         let Some((_, id)) = self.active_ids() else { return };
@@ -125,25 +130,23 @@ impl PdfCraftApp {
         }
         let options =
             TableCsvOptions { layout: draft.layout, ocr_if_needed: draft.ocr_if_needed, ocr: self.ocr_draft.settings(), use_rules: draft.use_rules };
-        let status: crate::export_ui::ExportStatus = Arc::new(Mutex::new(Some((0, pages.len(), None))));
-        let inline = self.run_inline;
         let lang = crate::i18n::current();
         let start = move |app: &mut Self, path: std::path::PathBuf| {
-            let st = status.clone();
-            let work = move || {
+            let count = Arc::new(JobCount::default());
+            count.set(0, pages.len());
+            let progress = count.clone();
+            let host = app.host.clone();
+            app.export_jobs.submit(id, Priority::VISIBLE, move |_| {
                 crate::i18n::set_current(lang);
-                let progress_status = st.clone();
                 let total = pages.len();
                 let result = pdfcraft_engine::guard(|| {
                     pdfcraft_engine::table_csv::export_tables_csv(src, &name, &pages, &options, |done, of| {
-                        if let Ok(mut s) = progress_status.lock() {
-                            *s = Some((done.min(of), total.max(of), None));
-                        }
+                        progress.set(done.min(of), total.max(of));
                         true
                     })
                 })
                 .unwrap_or_else(Err);
-                let msg = match result {
+                match result {
                     Ok(out) if out.tables.is_empty() => tl!("No tables were found on the chosen pages").to_string(),
                     Ok(out) => {
                         let targets: Vec<std::path::PathBuf> = match options.layout {
@@ -153,7 +156,7 @@ impl PdfCraftApp {
                         let written = targets
                             .iter()
                             .zip(&out.files)
-                            .try_for_each(|(p, bytes)| crate::editing::write_atomically(&p.to_string_lossy(), bytes).map_err(|e| e.to_string()));
+                            .try_for_each(|(p, bytes)| host.files().write(p, bytes, WriteIntent::SaveAs).map(|_| ()).map_err(|e| e.to_string()));
                         match written {
                             Ok(()) => {
                                 let shown = match options.layout {
@@ -176,27 +179,16 @@ impl PdfCraftApp {
                         }
                     }
                     Err(e) => crate::i18n::fmt(tl!("Export stopped: {e}"), &[("e", &e)]),
-                };
-                if let Ok(mut s) = st.lock() {
-                    let (done, total) = s.as_ref().map_or((0, 0), |(d, t, _)| (*d, *t));
-                    *s = Some((done.max(total), total, Some(msg)));
                 }
-            };
-            if inline {
-                work();
-            } else {
-                std::thread::Builder::new().name("pdfcraft-table-csv".into()).spawn(work).ok();
-            }
-            app.export_status = Some(status);
+            });
+            app.export_status = Some(count);
         };
         // The file picker exists only on the desktop; the web build has no save dialog here.
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let dialog = rfd::AsyncFileDialog::new()
-                .add_filter_any_case("CSV", &["csv"])
-                .set_title(tl!("Save the tables as").to_string())
-                .set_file_name(format!("{stem}.csv"));
-            self.ask_one(crate::pickers::Ask::Save(dialog), None, start);
+            let request =
+                PickRequest::save("export.tables_csv").title(tl!("Save the tables as")).filter("CSV", &["csv"]).file_name(format!("{stem}.csv"));
+            self.pick_first(request, None, move |app, _, path| start(app, path));
         }
         #[cfg(target_arch = "wasm32")]
         {

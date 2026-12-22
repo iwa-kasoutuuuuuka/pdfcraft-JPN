@@ -7,6 +7,7 @@
 //! through a shared [`SearchRun`], which the dialog reads while it is open and
 //! [`PdfCraftApp::poll_folder_search`] reads when it is not.
 
+use craft::host::PickRequest;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -14,8 +15,9 @@ use egui::text::LayoutJob;
 use egui::{Color32, FontId, TextFormat};
 use pdfcraft_engine::folder_search::{FileStatus, SearchOptions, SearchReport};
 
-use crate::theme::{self, Tokens};
-use crate::{PdfCraftApp, widgets};
+use crate::PdfCraftApp;
+use crate::dialogs::jpn_theme::{self as theme, Tokens};
+use crate::dialogs::jpn_widgets as widgets;
 
 /// Results listed in the dialog; the rest are counted.
 const SHOWN: usize = 2000;
@@ -178,8 +180,9 @@ fn options(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     // The folder picker exists only on the desktop (the web build has no folders to choose).
     #[cfg(not(target_arch = "wasm32"))]
     if pick_folder {
-        let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Choose the folder of PDF files").to_string());
-        app.ask_one(crate::pickers::Ask::Folder(dialog), None, |app, dir| app.folder_search.folder = Some(dir));
+        app.pick_first(PickRequest::folder("folder_search").title(tl!("Choose the folder of PDF files")), None, |app, _, dir| {
+            app.folder_search.folder = Some(dir)
+        });
     }
     #[cfg(target_arch = "wasm32")]
     let _ = pick_folder;
@@ -308,6 +311,7 @@ impl PdfCraftApp {
         self.folder_search.report = None;
         self.folder_search.run = Some(run.clone());
         let lang = crate::i18n::current();
+        let wake = self.wake.clone();
         let work = move || {
             crate::i18n::set_current(lang);
             let progress = run.clone();
@@ -327,6 +331,7 @@ impl PdfCraftApp {
             if let Ok(mut r) = run.lock() {
                 r.result = Some(outcome);
             }
+            wake.wake();
         };
         if self.run_inline {
             work();
@@ -346,12 +351,7 @@ impl PdfCraftApp {
     pub(crate) fn poll_folder_search(&mut self) {
         let Some(run) = self.folder_search.run.clone() else { return };
         let result = run.lock().ok().and_then(|mut r| r.result.take());
-        let Some(result) = result else {
-            if let Some(ctx) = &self.ctx {
-                ctx.request_repaint_after(std::time::Duration::from_millis(250));
-            }
-            return;
-        };
+        let Some(result) = result else { return };
         self.folder_search.run = None;
         let notice = match &result {
             Ok(report) => summary_line(report),

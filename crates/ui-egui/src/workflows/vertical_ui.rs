@@ -8,7 +8,7 @@ use std::sync::Arc;
 use pdfcraft_engine::{VerticalOptions, VerticalPageSize, VerticalTemplate};
 
 use crate::PdfCraftApp;
-use crate::widgets;
+use crate::dialogs::jpn_widgets as widgets;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Orientation {
@@ -218,9 +218,8 @@ impl PdfCraftApp {
     /// Put a text file's contents into the form's text box.
     #[cfg(not(target_arch = "wasm32"))]
     fn load_vertical_text(&mut self) {
-        use crate::file_filter::AddFilterAnyCase as _;
-        let dialog = rfd::AsyncFileDialog::new().add_filter_any_case(tl!("Text"), &["txt"]).set_title(tl!("Choose a text file"));
-        self.ask_one(crate::pickers::Ask::File(dialog), None, |app, path| match std::fs::read(&path) {
+        let request = craft::host::PickRequest::open("vertical.text").title(tl!("Choose a text file")).filter(tl!("Text"), &["txt"]);
+        self.pick_first(request, None, |app, _, path| match std::fs::read(&path) {
             Ok(bytes) => {
                 if let Some(d) = app.vertical_doc.as_mut() {
                     d.text = pdfcraft_engine::decode_text(&bytes);
@@ -267,7 +266,7 @@ impl PdfCraftApp {
             _ => "縦書き文書.pdf".to_string(),
         };
         let created = self.session.create_vertical_document(&d.options()).map(|(bytes, _)| bytes).map_err(|e| e.to_string());
-        match self.open_created_bytes(&name, created) {
+        match created.and_then(|bytes| self.open_new_document(&name, bytes)) {
             Ok(()) => {
                 self.vertical_doc = None;
                 true

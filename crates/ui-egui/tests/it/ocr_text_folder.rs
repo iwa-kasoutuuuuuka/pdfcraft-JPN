@@ -1,12 +1,15 @@
 //! Scan & OCR ▸ Export recognized text and ▸ OCR a folder in the real shell (egui_kittest).
 
+use std::path::Path;
 use std::sync::Arc;
 
+use crate::support::AppHarness as _;
+use craft::host::{InlineJobs, Picked, ScriptedFiles};
 use egui_kittest::Harness;
 use pdfcraft_engine::ocr::PlacedWord;
 use pdfcraft_engine::text_export::TextFormat;
 use pdfcraft_engine::{Edit, Session};
-use pdfcraft_ui_egui::{Dialog, PdfCraftApp};
+use pdfcraft_ui_egui::Dialog;
 
 /// One blank 200 x 300 pt page.
 fn blank() -> Vec<u8> {
@@ -55,36 +58,39 @@ fn temp(name: &str) -> std::path::PathBuf {
 
 #[test]
 fn export_recognized_text_saves_a_word_file_to_the_chosen_path() {
-    let dir = temp("export");
-    let target = dir.join("out.docx");
-    let pick = target.to_string_lossy().into_owned();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
-        app.open_bytes("ja.pdf", None, japanese()).unwrap();
+    let target = Path::new("/out/out.docx");
+    let txt = Path::new("/out/out.txt");
+    let files = Arc::new(ScriptedFiles::answering([Picked::Paths(vec![target.into()]), Picked::Paths(vec![txt.into()])]));
+    let service = files.clone();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::test_app(crate::support::host_with(Arc::new(InlineJobs), service));
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+        app.open_bytes(&cc.egui_ctx, "ja.pdf", None, japanese()).unwrap();
         app.run_inline = true;
-        app.pick_override = Some(vec![pick]);
         app
     });
     h.run_steps(4);
-    assert!(h.state_mut().execute("ocr.export_text"));
+    assert!(h.execute("ocr.export_text"));
     h.run_steps(2);
     assert!(matches!(h.state().dialog, Some(Dialog::ExportOcrText)), "{:?}", h.state().dialog);
     assert_eq!(h.state().ocr_export_draft.format, TextFormat::Docx);
     h.state_mut().ocr_export_draft.ocr_if_needed = false;
-    h.state_mut().start_ocr_export();
-    h.run_steps(4);
-    let bytes = std::fs::read(&target).unwrap();
-    assert!(bytes.starts_with(b"PK"), "a Word package");
-    let toast = h.state().toast.clone().map(|t| t.0).unwrap_or_default();
+    let ctx = h.ctx.clone();
+    h.state_mut().start_ocr_export(&ctx);
+    let written = files.clone();
+    crate::support::wait_until(&mut h, "the Word file", move |_| written.file(target).is_some());
+    h.run_steps(2);
+    assert!(files.file(target).unwrap().starts_with(b"PK"), "a Word package");
+    let toast = crate::support::shown_notice(&h).unwrap_or_default();
     assert!(toast.starts_with("Exported the text of 1 pages"), "{toast}");
     // Plain text through the same dialog.
-    let txt = dir.join("out.txt");
-    h.state_mut().pick_override = Some(vec![txt.to_string_lossy().into_owned()]);
     h.state_mut().ocr_export_draft.format = TextFormat::Txt;
-    h.state_mut().start_ocr_export();
-    h.run_steps(4);
-    assert_eq!(std::fs::read_to_string(&txt).unwrap().trim(), "日本語の文章です");
+    let ctx = h.ctx.clone();
+    h.state_mut().start_ocr_export(&ctx);
+    let written = files.clone();
+    crate::support::wait_until(&mut h, "the text file", move |_| written.file(txt).is_some());
+    assert_eq!(String::from_utf8(files.file(txt).unwrap()).unwrap().trim(), "日本語の文章です");
 }
 
 #[test]
@@ -93,14 +99,15 @@ fn ocr_a_folder_reports_each_file_and_keeps_going_past_a_bad_one() {
     let typed = Session::new().create_from_text("t", "Already typed").unwrap().to_vec();
     std::fs::write(dir.join("typed.pdf"), &typed).unwrap();
     std::fs::write(dir.join("broken.pdf"), b"%PDF-1.4 truncated").unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::test_app(crate::support::host());
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
         app.run_inline = true;
         app
     });
     h.run_steps(2);
-    assert!(h.state_mut().execute("ocr.folder"));
+    assert!(h.execute("ocr.folder"));
     h.run_steps(2);
     assert!(matches!(h.state().dialog, Some(Dialog::OcrFolder)), "{:?}", h.state().dialog);
     h.state_mut().ocr_folder.folder = Some(dir.clone());
@@ -120,14 +127,15 @@ fn ocr_a_folder_refuses_to_write_results_onto_the_originals() {
     let dir = temp("onto-sources");
     let typed = Session::new().create_from_text("t", "Already typed").unwrap().to_vec();
     std::fs::write(dir.join("typed.pdf"), &typed).unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::test_app(crate::support::host());
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
         app.run_inline = true;
         app
     });
     h.run_steps(2);
-    assert!(h.state_mut().execute("ocr.folder"));
+    assert!(h.execute("ocr.folder"));
     h.run_steps(2);
     let s = &mut h.state_mut().ocr_folder;
     s.folder = Some(dir.clone());
@@ -137,7 +145,7 @@ fn ocr_a_folder_refuses_to_write_results_onto_the_originals() {
     h.state_mut().start_ocr_folder();
     h.run_steps(2);
     assert!(h.state().ocr_folder.report.is_none(), "no run started");
-    let toast = h.state().toast.clone().map(|t| t.0).unwrap_or_default();
+    let toast = crate::support::shown_notice(&h).unwrap_or_default();
     assert!(toast.contains("replace the original"), "{toast}");
     assert_eq!(std::fs::read(dir.join("typed.pdf")).unwrap(), typed, "the original is untouched");
 }

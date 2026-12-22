@@ -5,15 +5,22 @@
 //! worker thread. Progress and the result go through the same notice-bar channel as the other
 //! exports (`export_status`).
 
-use std::sync::{Arc, Mutex};
+use craft::ui::contract::{Bind, Entry, Show as _};
+use craft::ui::pickers::Select;
+use std::sync::Arc;
+
+#[cfg(not(target_arch = "wasm32"))]
+use craft::host::PickRequest;
+use craft::host::WriteIntent;
+use craft::host::queue::Priority;
 
 use egui::{Align, Layout};
 use pdfcraft_engine::text_export::{PageSeparator, TextExportOptions, TextFormat, VerticalMode};
 
-use crate::file_filter::AddFilterAnyCase as _;
-use crate::marks_ui::PageRange;
-use crate::theme::{self, Tokens};
-use crate::{PdfCraftApp, widgets};
+use super::jpn_page_range::PageRange;
+use crate::dialogs::jpn_theme::{self as theme, Tokens};
+use crate::dialogs::jpn_widgets as widgets;
+use crate::{JobCount, PdfCraftApp};
 
 /// The dialog's choices, kept between uses.
 #[derive(Clone, Debug, PartialEq)]
@@ -67,11 +74,12 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     if d.format == TextFormat::Docx {
         ui.horizontal(|ui| {
             ui.label(tl!("Vertical text"));
-            craft_ui::ComboBox::from_id_salt("ocr-export-vertical").selected_text(vertical_label(d.vertical)).show_ui(ui, |ui| {
-                for v in [VerticalMode::Auto, VerticalMode::On, VerticalMode::Off] {
-                    ui.selectable_value(&mut d.vertical, v, vertical_label(v));
-                }
-            });
+            const MODES: [VerticalMode; 3] = [VerticalMode::Auto, VerticalMode::On, VerticalMode::Off];
+            let entries: [Entry<usize>; 3] = std::array::from_fn(|i| Entry::new(i, MODES.get(i).map_or("", |v| vertical_label(*v))));
+            let at = MODES.iter().position(|v| *v == d.vertical).unwrap_or(0);
+            if let Some(chosen) = Select::new(tl!("Vertical text"), Bind::given(at), &entries).show(ui).value().and_then(|at| MODES.get(*at)) {
+                d.vertical = *chosen;
+            }
         });
     } else {
         ui.horizontal(|ui| {
@@ -113,8 +121,8 @@ fn ocr_settings(app: &PdfCraftApp) -> pdfcraft_engine::ocr::OcrSettings {
 
 impl PdfCraftApp {
     /// Ask where to save, then export the active document's text in the background.
-    pub fn start_ocr_export(&mut self) {
-        if !self.commit_form_typing() {
+    pub fn start_ocr_export(&mut self, ctx: &egui::Context) {
+        if !self.commit_form_typing(ctx) {
             return;
         }
         let Some((_, id)) = self.active_ids() else { return };
@@ -139,29 +147,27 @@ impl PdfCraftApp {
             title: stem.clone(),
             language: None,
         };
-        let status: crate::export_ui::ExportStatus = Arc::new(Mutex::new(Some((0, pages.len(), None))));
-        let inline = self.run_inline;
         let file_name = format!("{stem}.{}", draft.format.extension());
         let lang = crate::i18n::current();
         let start = move |app: &mut Self, path: std::path::PathBuf| {
-            let st = status.clone();
+            let count = Arc::new(JobCount::default());
+            count.set(0, pages.len());
+            let progress = count.clone();
+            let host = app.host.clone();
             let shown = path.display().to_string();
-            let work = move || {
+            app.export_jobs.submit(id, Priority::VISIBLE, move |_| {
                 crate::i18n::set_current(lang);
-                let progress_status = st.clone();
                 let total = pages.len();
                 let result = pdfcraft_engine::guard(|| {
                     pdfcraft_engine::text_export::export_text(src, &name, &pages, &options, |done, of| {
-                        if let Ok(mut s) = progress_status.lock() {
-                            *s = Some((done.min(of), total.max(of), None));
-                        }
+                        progress.set(done.min(of), total.max(of));
                         true
                     })
                 })
                 .unwrap_or_else(Err);
-                let msg = match result {
-                    Ok(out) => match crate::editing::write_atomically(&path.to_string_lossy(), &out.bytes) {
-                        Ok(()) => {
+                match result {
+                    Ok(out) => match host.files().write(&path, &out.bytes, WriteIntent::SaveAs) {
+                        Ok(_) => {
                             let mut msg =
                                 crate::i18n::fmt(tl!("Exported the text of {n} pages to {path}"), &[("n", &out.pages.to_string()), ("path", &shown)]);
                             if !out.ocr_pages.is_empty() {
@@ -175,28 +181,17 @@ impl PdfCraftApp {
                         Err(e) => crate::i18n::fmt(tl!("Export stopped: {e}"), &[("e", &e.to_string())]),
                     },
                     Err(e) => crate::i18n::fmt(tl!("Export stopped: {e}"), &[("e", &e)]),
-                };
-                if let Ok(mut s) = st.lock() {
-                    let (done, total) = s.as_ref().map_or((0, 0), |(d, t, _)| (*d, *t));
-                    *s = Some((done.max(total), total, Some(msg)));
                 }
-            };
-            if inline {
-                work();
-            } else {
-                std::thread::Builder::new().name("pdfcraft-ocr-export".into()).spawn(work).ok();
-            }
-            app.export_status = Some(status);
+            });
+            app.export_status = Some(count);
         };
         // The file picker exists only on the desktop; the web build has no save dialog here.
         #[cfg(not(target_arch = "wasm32"))]
         {
             let filter_name = if draft.format == TextFormat::Docx { "Word" } else { "Text" };
-            let dialog = rfd::AsyncFileDialog::new()
-                .add_filter_any_case(filter_name, &[draft.format.extension()])
-                .set_title(tl!("Save the text as").to_string())
-                .set_file_name(file_name);
-            self.ask_one(crate::pickers::Ask::Save(dialog), None, start);
+            let request =
+                PickRequest::save("export.text").title(tl!("Save the text as")).filter(filter_name, &[draft.format.extension()]).file_name(file_name);
+            self.pick_first(request, None, move |app, _, path| start(app, path));
         }
         #[cfg(target_arch = "wasm32")]
         {

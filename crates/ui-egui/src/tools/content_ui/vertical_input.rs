@@ -1,26 +1,22 @@
 //! pdfcraft-JPN: typing vertical text in place (縦書きのまま入力).
 //!
-//! A vertical draft keeps egui's text box for the typing itself (the keyboard, the clipboard,
-//! Undo and the IME composition all stay egui's), but the box draws nothing: its layout is a
-//! hidden, tiny one. The text is drawn here instead, in the columns the page will draw
-//! ([`VerticalEditLayout`]), with the caret as a bar across its column, the selection along the
-//! columns, and the IME's candidate window placed at that caret. The arrow keys, Home and End are
-//! taken before the box sees them and move the caret by the vertical layout: Up and Down along the
-//! column, Left to the next column (columns run right to left), Right to the previous one. A
-//! press or drag in the box places the caret by the same layout.
+//! A vertical draft uses the same `TextEditor` as any other: its host answers for the geometry
+//! from the columns the page will draw ([`VerticalEditLayout`]), with a column as the editor's
+//! "line". The text is painted here, column by column. The editor moves by characters with Left
+//! and Right and by lines with Up and Down, so before it takes the pass's input the arrows are
+//! turned into the ones that mean the same in columns: Up and Down along the column, Left to the
+//! next column (columns run right to left), Right to the previous one. Home and End are the ends
+//! of a "line", which is the column.
 //!
 //! Ruby markup stays as typed while editing (the reading is text the caret can enter); the page
 //! draws it as ruby once the text is committed.
 
 use std::f32::consts::FRAC_PI_2;
+use std::ops::Range;
 use std::sync::Arc;
 
-use egui::text::{CCursor, CCursorRange};
-use egui::{Color32, FontId, Pos2, Rect, Stroke, pos2, vec2};
-use pdfcraft_engine::{AddedText, VerticalCaretMove as Move, VerticalEditLayout, VerticalGlyph, VerticalGlyphKind};
-use pdfcraft_render::DocInfo;
-
-use crate::canvas::PageXform;
+use egui::{Color32, FontId, Pos2, Rect, pos2, vec2};
+use pdfcraft_engine::{AddedText, VerticalEditLayout, VerticalGlyph, VerticalGlyphKind};
 
 /// The last vertical layout worked out, and the text it is for: laying out shapes the Japanese, too
 /// slow to repeat every frame for long text.
@@ -38,20 +34,26 @@ pub(super) fn layout(memo: &VerticalMemo, t: &AddedText) -> Arc<VerticalEditLayo
     l
 }
 
-/// Where a vertical draft is: its page, and the top-right corner of its box in display space.
-pub(super) struct Placed<'a> {
-    pub xf: &'a PageXform,
-    pub info: &'a DocInfo,
-    pub page: usize,
-    pub right: f64,
-    pub top: f64,
+/// Where a vertical draft is on screen: the top right corner of its box, and screen points per
+/// page point.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Placed {
+    pub right_top: Pos2,
+    pub scale: f64,
 }
 
-impl Placed<'_> {
+impl Placed {
     /// A rectangle of the box's frame ([`VerticalEditLayout`]: `x` left of the right edge, `y`
     /// down from the top) on screen.
-    fn rect(&self, left: f64, top: f64, right: f64, bottom: f64) -> Rect {
-        super::screen_rect(self.xf, self.info, self.page, [self.right - left, self.top - bottom, self.right - right, self.top - top])
+    pub(super) fn rect(&self, left: f64, top: f64, right: f64, bottom: f64) -> Rect {
+        let at = |x: f64, y: f64| self.right_top + vec2(-(x * self.scale) as f32, (y * self.scale) as f32);
+        Rect::from_two_pos(at(left, top), at(right, bottom))
+    }
+
+    /// The part of column `c` from `top` to `bottom`, on screen.
+    pub(super) fn cell(&self, l: &VerticalEditLayout, c: usize, top: f64, bottom: f64) -> Rect {
+        let (left, right) = l.column_span(c);
+        self.rect(left, top, right, bottom)
     }
 
     /// The box the columns take, on screen.
@@ -60,93 +62,91 @@ impl Placed<'_> {
     }
 
     /// A screen point in the box's frame.
-    fn to_box(&self, p: Pos2) -> (f64, f64) {
-        let [x, y] = super::to_display(self.xf, self.info, self.page, p);
-        (self.right - x, self.top - y)
+    pub(super) fn to_box(self, p: Pos2) -> (f64, f64) {
+        let k = if self.scale > 0.0 { self.scale } else { 1.0 };
+        (f64::from(self.right_top.x - p.x) / k, f64::from(p.y - self.right_top.y) / k)
     }
 }
 
-/// The caret move a key makes in vertical text, if it is one of the keys taken from the box.
-fn motion(key: egui::Key, modifiers: egui::Modifiers) -> Option<Move> {
+/// The key the editor is to see for `key` in vertical text.
+fn turned_key(key: egui::Key) -> egui::Key {
     use egui::Key;
-    Some(match key {
-        Key::ArrowUp => Move::Up,
-        Key::ArrowDown => Move::Down,
-        // Columns run right to left: Left goes on to the next one.
-        Key::ArrowLeft => Move::NextColumn,
-        Key::ArrowRight => Move::PreviousColumn,
-        Key::Home if modifiers.command => Move::TextStart,
-        Key::End if modifiers.command => Move::TextEnd,
-        Key::Home => Move::ColumnStart,
-        Key::End => Move::ColumnEnd,
-        _ => return None,
-    })
+    match key {
+        Key::ArrowUp => Key::ArrowLeft,
+        Key::ArrowDown => Key::ArrowRight,
+        // Columns run right to left: Left goes on to the next one, which is the next "line".
+        Key::ArrowLeft => Key::ArrowDown,
+        Key::ArrowRight => Key::ArrowUp,
+        other => other,
+    }
 }
 
-/// Whether an IME composition is under way in the box (it decides that the arrow keys are the
-/// IME's, and how the composed text is marked).
-fn composing_id(input: egui::Id) -> egui::Id {
-    input.with("vertical-composing")
-}
-
-/// Where the press that is selecting began, as a caret index.
-fn anchor_id(input: egui::Id) -> egui::Id {
-    input.with("vertical-anchor")
-}
-
-/// `range` moved by `motion`, the selection extended with Shift, in text of `l`'s layout.
-pub(crate) fn apply(l: &VerticalEditLayout, range: CCursorRange, motion: Move, shift: bool) -> CCursorRange {
-    let n = l.chars();
-    let (p, s) = (range.primary.index.0.min(n), range.secondary.index.0.min(n));
-    let to = match motion {
-        // A selection collapses to its end in the direction of the move.
-        Move::Up if !shift && p != s => p.min(s),
-        Move::Down if !shift && p != s => p.max(s),
-        _ => l.moved(p, motion),
-    };
-    if shift { CCursorRange::two(CCursor::new(s), CCursor::new(to)) } else { CCursorRange::one(CCursor::new(to)) }
-}
-
-/// Before the box takes this frame's input: follow the IME composition, and take the keys that
-/// move the caret, moving it by `l`.
-pub(super) fn before_input(ctx: &egui::Context, input: egui::Id, l: &VerticalEditLayout) {
-    let focused = ctx.memory(|m| m.has_focus(input));
-    let mut composing = focused && ctx.data(|d| d.get_temp::<bool>(composing_id(input))).unwrap_or(false);
-    let mut moves = Vec::new();
-    ctx.input_mut(|i| {
-        i.events.retain(|e| match e {
-            egui::Event::Ime(egui::ImeEvent::Preedit { text, .. }) => {
-                composing = !text.is_empty();
-                true
-            }
-            egui::Event::Ime(egui::ImeEvent::Commit(_)) => {
-                composing = false;
-                true
-            }
-            // While composing, the keys are the IME's.
-            egui::Event::Key { key, pressed, modifiers, .. } if focused && !composing => match motion(*key, *modifiers) {
-                Some(m) => {
-                    if *pressed {
-                        moves.push((m, modifiers.shift));
-                    }
-                    false
-                }
-                None => true,
-            },
-            _ => true,
-        });
-    });
-    ctx.data_mut(|d| d.insert_temp(composing_id(input), composing));
-    if moves.is_empty() {
+/// Before the editor takes this pass's input: follow the IME composition, and turn the arrows.
+pub(super) fn before_input(ctx: &egui::Context, editor: egui::Id) {
+    if !ctx.memory(|m| m.has_focus(editor)) {
         return;
     }
-    let mut state = egui::TextEdit::load_state(ctx, input).unwrap_or_default();
-    let mut range = state.cursor.char_range().unwrap_or_else(|| CCursorRange::one(CCursor::new(l.chars())));
-    for (m, shift) in moves {
-        range = apply(l, range, m, shift);
+    let id = editor.with("vertical-composing");
+    let mut composing = ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+    ctx.input_mut(|i| {
+        for e in &mut i.events {
+            match e {
+                egui::Event::Ime(egui::ImeEvent::Preedit { text, .. }) => composing = !text.is_empty(),
+                egui::Event::Ime(egui::ImeEvent::Commit(_)) => composing = false,
+                // While composing, the keys are the IME's. With a modifier they keep egui's meaning.
+                egui::Event::Key { key, modifiers, .. } if !composing && !modifiers.command && !modifiers.alt => *key = turned_key(*key),
+                _ => {}
+            }
+        }
+    });
+    ctx.data_mut(|d| d.insert_temp(id, composing));
+}
+
+/// The characters of column `c` of `text` as laid out by `l`, without the line break ending it.
+pub(super) fn column_chars(l: &VerticalEditLayout, text: &str, c: usize) -> Range<usize> {
+    let mut breaks = text.chars().map(|ch| ch == '\n');
+    let mut out: Option<Range<usize>> = None;
+    for i in 0..l.chars() {
+        let line_break = breaks.next().unwrap_or(false);
+        if l.caret(i).0 == c {
+            let r = out.get_or_insert(i..i);
+            if !line_break {
+                r.end = i + 1;
+            }
+        }
     }
-    state.cursor.set_char_range(Some(range));
-    egui::TextEdit::store_state(ctx, input, state);
+    // An empty column, after a final line break: the caret after the last character stands there.
+    out.unwrap_or_else(|| if l.caret(l.chars()).0 == c { l.chars()..l.chars() } else { 0..0 })
+}
+
+/// The open vertical box as the page body paints it.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Painted {
+    pub layout: Arc<VerticalEditLayout>,
+    pub placed: Placed,
+    pub font: FontId,
+    pub color: Color32,
+}
+
+impl Painted {
+    /// The text in its columns, or the hint while there is none.
+    pub(super) fn paint(&self, painter: &egui::Painter) {
+        let l = &self.layout;
+        for g in &l.glyphs {
+            paint_glyph(painter, &self.placed, l, g, &self.font, self.color);
+        }
+        if l.chars() == 0 {
+            let hint = VerticalGlyph {
+                chars: 0..0,
+                text: tl!("Type text").to_string(),
+                kind: VerticalGlyphKind::Sideways,
+                column: 0,
+                top: 0.0,
+                length: 0.0,
+            };
+            paint_glyph(painter, &self.placed, l, &hint, &self.font, Color32::from_gray(0x99));
+        }
+    }
 }
 
 /// How a character is turned for vertical writing when the interface font has no vertical form.
@@ -172,9 +172,8 @@ fn form(c: char) -> Form {
 }
 
 /// Draw one glyph of the layout.
-fn paint_glyph(painter: &egui::Painter, placed: &Placed<'_>, l: &VerticalEditLayout, g: &VerticalGlyph, font: &FontId, color: Color32) {
-    let (left, right) = l.column_span(g.column);
-    let cell = placed.rect(left, g.top, right, g.top + g.length);
+fn paint_glyph(painter: &egui::Painter, placed: &Placed, l: &VerticalEditLayout, g: &VerticalGlyph, font: &FontId, color: Color32) {
+    let cell = placed.cell(l, g.column, g.top, g.top + g.length);
     let em = font.size;
     match g.kind {
         VerticalGlyphKind::Upright => {
@@ -220,129 +219,28 @@ fn paint_glyph(painter: &egui::Painter, placed: &Placed<'_>, l: &VerticalEditLay
     }
 }
 
-/// What the vertical editor draws with.
-pub(super) struct Look<'a> {
-    pub font: &'a FontId,
-    pub color: Color32,
-    pub caret: Color32,
-    pub selection: Color32,
-    pub hint: Color32,
-}
-
-/// After the box took this frame's input: place the caret where the box was pressed or dragged,
-/// draw the text, the selection and the caret, and put the IME's window at the caret. Returns the
-/// caret and selection (characters).
-pub(super) fn after_input(
-    ui: &egui::Ui,
-    input: egui::Id,
-    resp: &egui::Response,
-    placed: &Placed<'_>,
-    l: &VerticalEditLayout,
-    text: &str,
-    look: &Look<'_>,
-) -> CCursorRange {
-    let ctx = ui.ctx();
-    let n = l.chars();
-    let mut state = egui::TextEdit::load_state(ctx, input).unwrap_or_default();
-    if let Some(p) = resp.interact_pointer_pos()
-        && (resp.is_pointer_button_down_on() || resp.clicked() || resp.drag_stopped())
-    {
-        let (x, y) = placed.to_box(p);
-        let at = l.index_at(x, y);
-        let (pressed, shift) = ctx.input(|i| (i.pointer.primary_pressed(), i.modifiers.shift));
-        if pressed {
-            let anchor = if shift { state.cursor.char_range().map_or(at, |r| r.secondary.index.0.min(n)) } else { at };
-            ctx.data_mut(|d| d.insert_temp(anchor_id(input), anchor));
-        }
-        let anchor = ctx.data(|d| d.get_temp::<usize>(anchor_id(input))).unwrap_or(at).min(n);
-        let range = if resp.double_clicked() {
-            let w = pdfcraft_engine::vertical_word_at(text, at);
-            CCursorRange::two(CCursor::new(w.start.min(n)), CCursor::new(w.end.min(n)))
-        } else {
-            CCursorRange::two(CCursor::new(anchor), CCursor::new(at))
-        };
-        state.cursor.set_char_range(Some(range));
-        egui::TextEdit::store_state(ctx, input, state.clone());
-    }
-    let range = state.cursor.char_range().unwrap_or_else(|| CCursorRange::one(CCursor::new(n)));
-    let (p, s) = (range.primary.index.0.min(n), range.secondary.index.0.min(n));
-    let (a, b) = (p.min(s), p.max(s));
-    let focused = ctx.memory(|m| m.has_focus(input));
-    let composing = focused && ctx.data(|d| d.get_temp::<bool>(composing_id(input))).unwrap_or(false);
-    let painter = ui.painter();
-    if focused && !composing && a < b {
-        for (c, top, bottom) in l.selection(a..b) {
-            let (left, right) = l.column_span(c);
-            painter.rect_filled(placed.rect(left, top, right, bottom), 0.0, look.selection);
-        }
-    }
-    for g in &l.glyphs {
-        paint_glyph(painter, placed, l, g, look.font, look.color);
-    }
-    if n == 0 {
-        let hint =
-            VerticalGlyph { chars: 0..0, text: tl!("Type text").to_string(), kind: VerticalGlyphKind::Sideways, column: 0, top: 0.0, length: 0.0 };
-        paint_glyph(painter, placed, l, &hint, look.font, look.hint);
-    }
-    let em = (l.pitch / 1.2).max(0.0);
-    if focused {
-        // The text being composed is marked with a line on its right, as vertical text marks it.
-        if composing && a < b {
-            for (c, top, bottom) in l.selection(a..b) {
-                let (left, right) = l.column_span(c);
-                let r = placed.rect(left, top, right, bottom);
-                let x = r.right() - 0.1 * r.width();
-                painter.line_segment([pos2(x, r.top()), pos2(x, r.bottom())], Stroke::new(1.5, look.color));
-            }
-        }
-        let (c, y) = l.caret(p);
-        let (left, right) = l.column_span(c);
-        let bar = placed.rect(left, y, right, y);
-        let inset = 0.12 * bar.width();
-        painter.line_segment([pos2(bar.left() + inset, bar.top()), pos2(bar.right() - inset, bar.top())], Stroke::new(2.0, look.caret));
-        // The IME's candidate window opens beside the caret's cell, not where the hidden box's caret is.
-        let cell = placed.rect(left, y, right, y + em);
-        let frame = placed.frame(l);
-        let to_global = ctx.layer_transform_to_global(ui.layer_id()).unwrap_or_default();
-        ctx.output_mut(|o| {
-            if let Some(ime) = o.ime.as_mut()
-                && ime.owner == input
-            {
-                ime.cursor_rect = to_global * cell;
-                ime.rect = to_global * frame;
-            }
-        });
-    }
-    range
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn layout_of(text: &str) -> VerticalEditLayout {
-        let t = AddedText { text: text.into(), vertical: true, size: 10.0, rect: [0.0, 0.0, 100.0, 60.0], ..AddedText::default() };
-        VerticalEditLayout::new(&t)
+    #[test]
+    fn the_arrows_follow_the_columns() {
+        use egui::Key;
+        assert_eq!(turned_key(Key::ArrowUp), Key::ArrowLeft);
+        assert_eq!(turned_key(Key::ArrowDown), Key::ArrowRight);
+        assert_eq!(turned_key(Key::ArrowLeft), Key::ArrowDown);
+        assert_eq!(turned_key(Key::ArrowRight), Key::ArrowUp);
+        assert_eq!(turned_key(Key::Home), Key::Home);
     }
 
     #[test]
-    fn the_arrows_follow_the_columns() {
-        let l = layout_of("あいう\nかきく");
-        let at = |i: usize| CCursorRange::one(CCursor::new(i));
-        let index = |r: CCursorRange| (r.secondary.index.0, r.primary.index.0);
-        assert_eq!(motion(egui::Key::ArrowLeft, egui::Modifiers::NONE), Some(Move::NextColumn));
-        assert_eq!(motion(egui::Key::ArrowRight, egui::Modifiers::NONE), Some(Move::PreviousColumn));
-        assert_eq!(motion(egui::Key::Home, egui::Modifiers::COMMAND), Some(Move::TextStart));
-        assert_eq!(motion(egui::Key::A, egui::Modifiers::NONE), None);
-        assert_eq!(index(apply(&l, at(1), Move::Down, false)), (2, 2));
-        assert_eq!(index(apply(&l, at(1), Move::NextColumn, false)), (5, 5));
-        // Shift extends from where the selection began; a plain arrow collapses it.
-        let sel = apply(&l, at(1), Move::NextColumn, true);
-        assert_eq!(index(sel), (1, 5));
-        assert_eq!(index(apply(&l, sel, Move::Up, false)), (1, 1));
-        assert_eq!(index(apply(&l, sel, Move::Down, false)), (5, 5));
-        // Any caret, even one past the text, stays in it.
-        assert_eq!(index(apply(&l, at(usize::MAX), Move::Down, false)), (7, 7));
-        assert_eq!(index(apply(&layout_of(""), at(3), Move::NextColumn, true)), (0, 0));
+    fn a_column_is_a_line_without_its_break() {
+        let text = "あいう\nかきく\n";
+        let t = AddedText { text: text.into(), vertical: true, size: 10.0, rect: [0.0, 0.0, 100.0, 60.0], ..AddedText::default() };
+        let l = VerticalEditLayout::new(&t);
+        assert_eq!(column_chars(&l, text, 0), 0..3);
+        assert_eq!(column_chars(&l, text, 1), 4..7);
+        assert_eq!(column_chars(&l, text, 2), 8..8);
+        assert_eq!(column_chars(&l, text, 9), 0..0);
     }
 }

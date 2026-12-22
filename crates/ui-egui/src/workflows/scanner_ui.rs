@@ -6,13 +6,16 @@
 //! tests put a fake there). Opening the dialog only lists scanners. Paper moves only when Scan
 //! is pressed ([`PdfCraftApp::start_scan`]).
 
+use craft::ui::contract::{Bind, Entry, Show as _};
+use craft::ui::pickers::Select;
 use std::sync::{Arc, Mutex};
 
 use pdfcraft_engine::DocId;
 use pdfcraft_engine::scanner::{ScanColour, ScanControl, ScanError, ScanRequest, ScanSource, ScannerBackend, ScannerInfo};
 
-use crate::theme::{self, Tokens};
-use crate::{PdfCraftApp, widgets};
+use crate::PdfCraftApp;
+use crate::dialogs::jpn_theme::{self as theme, Tokens};
+use crate::dialogs::jpn_widgets as widgets;
 
 /// The resolutions offered, in dots per inch.
 const DPIS: [u32; 5] = [150, 200, 300, 400, 600];
@@ -149,7 +152,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
             return close;
         }
-        app.poll_scan();
+        app.poll_scan(ui.ctx());
         if app.dialog.is_none() || app.scanner.last_error.is_none() {
             return true;
         }
@@ -185,19 +188,13 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
             if s.selected().is_none() {
                 s.device = list.first().map(|d| d.id.clone());
             }
-            let name = s.selected().map(|d| d.name.clone()).unwrap_or_default();
             ui.horizontal(|ui| {
-                let label = ui.label(tl!("Scanner"));
-                craft_ui::ComboBox::from_id_salt("scanner-device")
-                    .selected_text(name)
-                    .width(300.0)
-                    .show_ui(ui, |ui| {
-                        for d in &list {
-                            ui.selectable_value(&mut s.device, Some(d.id.clone()), &d.name);
-                        }
-                    })
-                    .response
-                    .labelled_by(label.id);
+                ui.label(tl!("Scanner"));
+                let entries: Vec<Entry<usize>> = list.iter().enumerate().map(|(i, d)| Entry::new(i, d.name.clone())).collect();
+                let at = list.iter().position(|d| Some(&d.id) == s.device.as_ref()).unwrap_or(0);
+                if let Some(d) = Select::new(tl!("Scanner"), Bind::given(at), &entries).show(ui).value().and_then(|at| list.get(*at)) {
+                    s.device = Some(d.id.clone());
+                }
             });
             let (sources, can_duplex) = s.selected().map_or((Vec::new(), false), |d| (d.sources.clone(), d.duplex));
             if s.source != ScanSource::Auto && !sources.contains(&s.source) {
@@ -214,16 +211,12 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
             });
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                let label = ui.label(tl!("Resolution"));
-                craft_ui::ComboBox::from_id_salt("scanner-dpi")
-                    .selected_text(format!("{} dpi", s.dpi))
-                    .show_ui(ui, |ui| {
-                        for d in DPIS {
-                            ui.selectable_value(&mut s.dpi, d, format!("{d} dpi"));
-                        }
-                    })
-                    .response
-                    .labelled_by(label.id);
+                ui.label(tl!("Resolution"));
+                let entries: Vec<Entry<usize>> = DPIS.iter().enumerate().map(|(i, d)| Entry::new(i, format!("{d} dpi"))).collect();
+                let at = DPIS.iter().position(|d| *d == s.dpi).unwrap_or(0);
+                if let Some(d) = Select::new(tl!("Resolution"), Bind::given(at), &entries).show(ui).value().and_then(|at| DPIS.get(*at)) {
+                    s.dpi = *d;
+                }
             });
             ui.add_space(6.0);
             ui.label(egui::RichText::new(tl!("Colour")).font(theme::semibold(12.5)));
@@ -260,7 +253,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
         app.list_scanners();
     }
     if start {
-        app.start_scan();
+        app.start_scan(ui.ctx());
         // A scan that finished at once (or could not start) closes the dialog; one that failed
         // keeps it open with the reason.
         close |= app.dialog.is_none() || (app.scanner.run.is_none() && app.scanner.last_error.is_none());
@@ -299,11 +292,13 @@ impl PdfCraftApp {
         }
         let slot: Listing = Arc::new(Mutex::new(None));
         self.scanner.listing = Some(slot.clone());
+        let wake = self.wake.clone();
         let work = move || {
             let found = pdfcraft_engine::guard(|| backend.devices()).unwrap_or_else(|p| Err(ScanError::Failed(p)));
             if let Ok(mut s) = slot.lock() {
                 *s = Some(found);
             }
+            wake.wake();
         };
         if self.run_inline {
             work();
@@ -325,7 +320,7 @@ impl PdfCraftApp {
 
     /// Scan with the dialog's choices on a worker thread (inline in tests), then make the PDF.
     /// Only the Scan button calls this.
-    pub fn start_scan(&mut self) {
+    pub fn start_scan(&mut self, ctx: &egui::Context) {
         let s = &self.scanner;
         if s.running() {
             return;
@@ -340,6 +335,7 @@ impl PdfCraftApp {
         self.scanner.run = Some(run.clone());
         self.scanner.last_error = None;
         let shared = run.clone();
+        let wake = self.wake.clone();
         let work = move || {
             let outcome = pdfcraft_engine::guard(|| {
                 let scan = pdfcraft_engine::scanner::scan_images(backend.as_ref(), &request, &shared.control)?;
@@ -352,6 +348,7 @@ impl PdfCraftApp {
             if let Ok(mut r) = shared.result.lock() {
                 *r = Some(outcome);
             }
+            wake.wake();
         };
         if self.run_inline {
             work();
@@ -360,19 +357,14 @@ impl PdfCraftApp {
             self.notify_tr("Couldn't start scanning");
             return;
         }
-        self.poll_scan();
+        self.poll_scan(ctx);
     }
 
     /// Take a finished scan: open or insert its pages, or say why there are none.
-    pub(crate) fn poll_scan(&mut self) {
+    pub(crate) fn poll_scan(&mut self, ctx: &egui::Context) {
         let Some(run) = self.scanner.run.clone() else { return };
         let result = run.result.lock().ok().and_then(|mut r| r.take());
-        let Some(result) = result else {
-            if let Some(ctx) = &self.ctx {
-                ctx.request_repaint_after(std::time::Duration::from_millis(250));
-            }
-            return;
-        };
+        let Some(result) = result else { return };
         self.scanner.run = None;
         let dialog_open = matches!(self.dialog, Some(crate::Dialog::Scanner));
         match result {
@@ -393,7 +385,7 @@ impl PdfCraftApp {
                     ScanPurpose::Insert(id) => match self.views.iter().position(|v| v.id == id) {
                         Some(i) => {
                             self.active = Some(i);
-                            self.insert_files(vec![("Scan.pdf".to_string(), pdf.to_vec())]);
+                            self.insert_files(ctx, vec![("Scan.pdf".to_string(), pdf.to_vec())]);
                         }
                         None => self.notify_tr("The scan was stopped: its document was closed."),
                     },
@@ -441,16 +433,18 @@ mod tests {
     }
 
     fn harness(fake: Arc<Fake>, document: bool, command: &'static str) -> Harness<'static, PdfCraftApp> {
-        let mut h = Harness::builder().with_size(egui::vec2(1200.0, 900.0)).build_eframe(move |_| {
-            let mut app = PdfCraftApp::new();
+        let mut h = Harness::builder().with_size(egui::vec2(1200.0, 900.0)).build_eframe(move |cc| {
+            PdfCraftApp::install_runtime(&cc.egui_ctx);
+            let ctx = cc.egui_ctx.clone();
+            let mut app = PdfCraftApp::for_unit_tests();
             app.run_inline = true;
-            app.set_option("language", "en").unwrap();
+            app.set_option(&ctx, "language", "en").unwrap();
             app.scanner.backend = Some(fake.clone() as Arc<dyn ScannerBackend>);
             if document {
                 let bytes = pdfcraft_engine::Session::new().create_blank(200.0, 300.0, 2).unwrap();
-                app.open_bytes("doc.pdf", None, bytes.as_ref().clone()).unwrap();
+                app.open_bytes(&ctx, "doc.pdf", None, bytes.as_ref().clone()).unwrap();
             }
-            app.run_command(command);
+            app.run_command(&ctx, command);
             app
         });
         h.run_steps(3);

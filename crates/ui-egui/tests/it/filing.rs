@@ -3,10 +3,11 @@
 
 use std::sync::Arc;
 
+use crate::support::AppHarness as _;
 use egui_kittest::{Harness, kittest::Queryable};
 use pdfcraft_engine::ocr::PlacedWord;
 use pdfcraft_engine::{Edit, Session};
-use pdfcraft_ui_egui::{Dialog, PdfCraftApp};
+use pdfcraft_ui_egui::Dialog;
 
 fn temp(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("pdfcraft-ui-filing-{name}-{}", std::process::id()));
@@ -61,14 +62,15 @@ fn name_invoices_reads_lets_the_user_correct_and_copies_under_new_names() {
     let b = invoice(&["領収書", "日付 2024/6/1", "株式会社ミドリ工業 TEL 03-0000-0000"]);
     std::fs::write(input.join("a.pdf"), &a).unwrap();
     std::fs::write(input.join("b.pdf"), &b).unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::test_app(crate::support::host());
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
         app.run_inline = true;
         app
     });
     h.run_steps(2);
-    assert!(h.state_mut().execute("ocr.name_invoices"));
+    assert!(h.execute("ocr.name_invoices"));
     h.run_steps(2);
     assert_eq!(h.state().dialog, Some(Dialog::NameInvoices));
     h.state_mut().filing.folder = Some(input.clone());
@@ -102,8 +104,8 @@ fn name_invoices_reads_lets_the_user_correct_and_copies_under_new_names() {
     assert_eq!(std::fs::read(input.join("a.pdf")).unwrap(), a);
     assert_eq!(std::fs::read(input.join("b.pdf")).unwrap(), b);
     // The registered list is kept in the settings.
-    let saved = h.state().persist();
-    let mut fresh = PdfCraftApp::new();
-    fresh.restore(&saved);
+    let saved = h.state().settings_snapshot();
+    let mut fresh = crate::support::test_app(crate::support::host());
+    fresh.apply_settings(&saved);
     assert_eq!(fresh.filing.companies, "株式会社サンプル商事\n");
 }

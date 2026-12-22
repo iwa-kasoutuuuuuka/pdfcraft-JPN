@@ -34,10 +34,12 @@ impl Fetch for Fake {
 fn harness(root: &Path, fails: bool) -> (Harness<'static, PdfCraftApp>, Arc<AtomicUsize>) {
     let (made, asked) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
     let (count, seen, root) = (made.clone(), asked, root.to_path_buf());
-    let mut h = Harness::builder().with_size(egui::vec2(1000.0, 3200.0)).build_eframe(move |_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
-        app.set_option("dialog", "preferences").unwrap();
+    let mut h = Harness::builder().with_size(egui::vec2(1000.0, 3200.0)).build_eframe(move |cc| {
+        PdfCraftApp::install_runtime(&cc.egui_ctx);
+        let ctx = cc.egui_ctx.clone();
+        let mut app = PdfCraftApp::for_unit_tests();
+        app.set_option(&ctx, "language", "en").unwrap();
+        app.set_option(&ctx, "dialog", "preferences").unwrap();
         app.ocr_models.installed = Some(false);
         app.ocr_models.root = Some(root);
         app.ocr_models.make_fetch = Some(Arc::new(move || {
@@ -90,7 +92,7 @@ fn nothing_is_fetched_before_the_button_and_cancel_saves_nothing() {
     assert!(h.query_by_label("Download PP-OCRv5 (177.6 MB)").is_none(), "a second download can't be started");
     h.get_by_label("Cancel download").click();
     wait(&mut h, |app| !app.ocr_models.running());
-    let toast = h.state().toast.clone().map(|t| t.0).unwrap_or_default();
+    let toast: String = crate::notices::posted(&h.ctx).iter().map(|c| c.toast.message.as_str().to_owned()).collect();
     assert!(toast.contains("cancelled"), "{toast}");
     assert!(empty_but_for_the_lock(&root));
     assert_eq!(made.load(Ordering::SeqCst), 1);

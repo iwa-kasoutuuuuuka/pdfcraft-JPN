@@ -2,6 +2,11 @@
 //! page is shown as a candidate, nothing changes until the user deletes it, and splitting at it
 //! leaves it out of the files.
 
+use std::path::Path;
+use std::sync::Arc;
+
+use crate::support::AppHarness as _;
+use craft::host::{InlineJobs, Picked, ScriptedFiles};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use pdfcraft_ui_egui::{Dialog, PdfCraftApp};
@@ -40,20 +45,18 @@ fn pages(h: &Harness<'_, PdfCraftApp>) -> usize {
 
 #[test]
 fn blank_pages_are_shown_then_deleted_or_split_at_only_when_asked() {
-    let dir = std::env::temp_dir().join(format!("pdfcraft-blank-pages-ui-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let out = dir.to_string_lossy().into_owned();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
-        app.open_bytes("scan.pdf", None, batch()).unwrap();
+    let files = Arc::new(ScriptedFiles::answering([Picked::Paths(vec!["/out".into()])]));
+    let service = files.clone();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::test_app(crate::support::host_with(Arc::new(InlineJobs), service));
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+        app.open_bytes(&cc.egui_ctx, "scan.pdf", None, batch()).unwrap();
         app.run_inline = true;
-        app.export_dir_override = Some(out);
         app
     });
     h.run_steps(4);
-    assert!(h.state_mut().execute("page.find_blank"));
+    assert!(h.execute("page.find_blank"));
     h.run_steps(2);
     assert!(matches!(h.state().dialog, Some(Dialog::BlankPages)), "{:?}", h.state().dialog);
     h.state_mut().start_find_pages(vec![0, 1, 2]);
@@ -73,36 +76,39 @@ fn blank_pages_are_shown_then_deleted_or_split_at_only_when_asked() {
 
     // Split at the blank page: two files, the blank page in neither.
     h.state_mut().split_at_checked();
-    h.run_steps(2);
-    assert!(dir.join("scan (page 1).pdf").exists() && dir.join("scan (page 3).pdf").exists());
+    let written = files.clone();
+    crate::support::wait_until(&mut h, "the split files", move |_| {
+        written.file(Path::new("/out/scan (page 1).pdf")).is_some() && written.file(Path::new("/out/scan (page 3).pdf")).is_some()
+    });
     assert_eq!(pages(&h), 3);
 
     // Find again and delete: one undoable step.
     h.state_mut().start_find_pages(vec![0, 1, 2]);
     h.run_steps(2);
-    h.state_mut().delete_checked_pages();
+    let ctx = h.ctx.clone();
+    h.state_mut().delete_checked_pages(&ctx);
     h.run_steps(2);
     assert_eq!(pages(&h), 2);
-    h.state_mut().undo();
+    h.undo();
     h.run_steps(2);
     assert_eq!(pages(&h), 3);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn a_separator_sheet_is_made_and_opened_without_a_document() {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::test_app(crate::support::host());
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
         app
     });
     h.run_steps(2);
-    assert!(h.state_mut().execute("page.separator_sheet"));
+    assert!(h.execute("page.separator_sheet"));
     h.run_steps(2);
     assert!(matches!(h.state().dialog, Some(Dialog::BlankPages)));
     h.state_mut().blank_pages.sheet_name = "Invoices".into();
     h.state_mut().create_separator_sheet();
-    h.run_steps(2);
+    crate::support::wait_until(&mut h, "the sheet", |app| !app.views.is_empty());
     let app = h.state();
     let doc = app.active_ids().and_then(|(_, id)| app.session.get(id)).expect("the sheet is open");
     assert_eq!((doc.name.as_str(), doc.info.pages.len()), ("Separator sheet - Invoices.pdf", 1));

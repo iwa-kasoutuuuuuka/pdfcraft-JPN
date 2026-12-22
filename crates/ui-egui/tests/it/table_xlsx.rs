@@ -1,12 +1,15 @@
 //! Scan & OCR ▸ Export tables to Excel in the real shell (egui_kittest).
 
 use std::io::Read as _;
+use std::path::Path;
 use std::sync::Arc;
 
+use crate::support::AppHarness as _;
+use craft::host::{InlineJobs, Picked, ScriptedFiles};
 use egui_kittest::Harness;
 use pdfcraft_engine::ocr::PlacedWord;
 use pdfcraft_engine::{Edit, Session};
-use pdfcraft_ui_egui::{Dialog, PdfCraftApp};
+use pdfcraft_ui_egui::Dialog;
 
 /// One blank 200 x 300 pt page.
 fn blank() -> Vec<u8> {
@@ -66,35 +69,36 @@ fn part(zip: &[u8], name: &str) -> String {
 
 #[test]
 fn export_tables_to_excel_writes_the_chosen_workbook() {
-    let dir = std::env::temp_dir().join(format!("pdfcraft-table-xlsx-ui-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let target = dir.join("表.xlsx");
-    let pick = target.to_string_lossy().into_owned();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
-        app.open_bytes("t.pdf", None, table_pdf()).unwrap();
+    let target = Path::new("/out/表.xlsx");
+    let files = Arc::new(ScriptedFiles::answering([Picked::Paths(vec![target.into()])]));
+    let service = files.clone();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::test_app(crate::support::host_with(Arc::new(InlineJobs), service));
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+        app.open_bytes(&cc.egui_ctx, "t.pdf", None, table_pdf()).unwrap();
         app.run_inline = true;
-        app.pick_override = Some(vec![pick]);
         app
     });
     h.run_steps(4);
-    assert!(h.state_mut().execute("ocr.export_tables_xlsx"));
+    assert!(h.execute("ocr.export_tables_xlsx"));
     h.run_steps(2);
     assert!(matches!(h.state().dialog, Some(Dialog::ExportTablesCsv)), "{:?}", h.state().dialog);
     h.state_mut().table_csv_draft.ocr_if_needed = false;
     h.state_mut().table_csv_draft.numbers = true;
-    h.state_mut().start_table_csv_export();
-    h.run_steps(4);
-    let book = std::fs::read(&target).unwrap();
+    let ctx = h.ctx.clone();
+    h.state_mut().start_table_csv_export(&ctx);
+    let written = files.clone();
+    crate::support::wait_until(&mut h, "the workbook", move |_| written.file(target).is_some());
+    h.run_steps(2);
+    let book = files.file(target).unwrap();
     let sheet = part(&book, "xl/worksheets/sheet1.xml");
     // The code keeps its leading zeros; the plain number became a number.
     assert!(sheet.contains(">0042</t>") && sheet.contains("<v>30</v>"), "{sheet}");
-    let toast = h.state().toast.clone().map(|t| t.0).unwrap_or_default();
+    let toast = crate::support::shown_notice(&h).unwrap_or_default();
     assert!(toast.starts_with("Exported 1 tables as sheets of"), "{toast}");
     // The CSV command switches the same dialog back to CSV.
     assert_eq!(format!("{:?}", h.state().table_csv_draft.format), "Xlsx");
-    assert!(h.state_mut().execute("ocr.export_tables_csv"));
+    assert!(h.execute("ocr.export_tables_csv"));
     assert_eq!(format!("{:?}", h.state().table_csv_draft.format), "Csv");
 }

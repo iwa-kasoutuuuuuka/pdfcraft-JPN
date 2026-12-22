@@ -1,6 +1,7 @@
 //! Edit ▸ Convert dates (和暦/西暦の一括変換) in the real shell: the dialog lists the dates found,
 //! the calendar is chosen, and Convert replaces them as one undo step.
 
+use crate::support::AppHarness as _;
 use egui_kittest::{Harness, kittest::Queryable};
 use pdfcraft_engine::{Edit, FieldValue, NewField, Session};
 use pdfcraft_ui_egui::{Dialog, PdfCraftApp};
@@ -29,14 +30,15 @@ fn convert_dates_dialog_converts_the_checked_dates_to_the_chosen_calendar() {
         eprintln!("skipping: built without craft-fonts");
         return;
     }
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
-        app.open_bytes("dates.pdf", None, fixture()).unwrap();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::test_app(crate::support::host());
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+        app.open_bytes(&cc.egui_ctx, "dates.pdf", None, fixture()).unwrap();
         app
     });
     crate::support::settle(&mut h);
-    assert!(h.state_mut().execute("edit.convert_dates"));
+    assert!(h.execute("edit.convert_dates"));
     h.run_steps(3);
     assert_eq!(h.state().dialog, Some(Dialog::ConvertDates));
     // To the era calendar (the default) both are already era dates, or invalid.
@@ -55,7 +57,7 @@ fn convert_dates_dialog_converts_the_checked_dates_to_the_chosen_calendar() {
     // The list follows the edit: nothing left to convert.
     h.get_by_label("2 dates found, 0 to convert");
     // One undo step brings it back.
-    assert!(h.state_mut().execute("edit.undo"));
+    assert!(h.execute("edit.undo"));
     h.run_steps(3);
     assert_eq!(value(&h, "when"), "R6.5.1");
     h.get_by_label("Close").click();

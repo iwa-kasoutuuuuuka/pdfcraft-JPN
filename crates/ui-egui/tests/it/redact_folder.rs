@@ -2,10 +2,11 @@
 //! what it cannot find, nothing is checked until the person checks it, and only the checked hit is
 //! redacted, into a verified copy in another folder.
 
+use crate::support::AppHarness as _;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use pdfcraft_engine::Session;
-use pdfcraft_ui_egui::{Dialog, PdfCraftApp};
+use pdfcraft_ui_egui::Dialog;
 
 fn temp(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("pdfcraft-ui-redact-folder-{name}-{}", std::process::id()));
@@ -21,14 +22,15 @@ fn redact_a_folder_scans_then_redacts_only_the_checked_hit_into_a_copy() {
     std::fs::create_dir_all(&src).unwrap();
     let original = Session::new().create_from_text("t", "Phone 090-1234-5678 or 03-5555-0000").unwrap().to_vec();
     std::fs::write(src.join("a.pdf"), &original).unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::test_app(crate::support::host());
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
         app.run_inline = true;
         app
     });
     h.run_steps(2);
-    assert!(h.state_mut().execute("redact.folder"));
+    assert!(h.execute("redact.folder"));
     h.run_steps(2);
     assert!(matches!(h.state().dialog, Some(Dialog::RedactFolder)), "{:?}", h.state().dialog);
     h.get_by_label_contains("OCR misread");
