@@ -89,6 +89,7 @@ mod recovery;
 mod redact;
 mod redact_folder;
 mod reload;
+mod right_binding;
 mod scan_clean;
 mod script_noop;
 mod search_position;

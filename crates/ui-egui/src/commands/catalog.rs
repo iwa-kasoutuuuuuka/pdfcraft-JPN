@@ -55,6 +55,7 @@ fn kind_of(id: &str) -> CommandKind {
         "view.continuous"
         | "view.page_gaps"
         | "view.layout.cover"
+        | "view.layout.right_to_left"
         | "view.full_screen"
         | "view.full_screen_with_menu_bar"
         | "view.read_mode"
@@ -246,6 +247,7 @@ fn checked(app: &PdfCraftApp, command: &CommandRef) -> Option<bool> {
         "view.continuous" => view.is_some_and(|v| v.continuous),
         "view.page_gaps" => view.is_some_and(|v| v.page_gaps),
         "view.layout.cover" => view.is_some_and(|v| v.cover),
+        "view.layout.right_to_left" => app.active.and_then(|i| app.views.get(i)).is_some_and(|v| v.right_to_left),
         "view.full_screen" => app.full_screen(),
         "view.full_screen_with_menu_bar" => app.screen_mode == craft::ui::shell::ScreenMode::FullScreenWithMenuBar,
         "view.read_mode" => app.mode == Mode::Read,

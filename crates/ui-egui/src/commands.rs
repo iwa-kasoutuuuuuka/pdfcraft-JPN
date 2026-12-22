@@ -592,6 +592,13 @@ impl PdfCraftApp {
                     v.view.go_to(v.current());
                 }
             }
+            // pdfcraft-JPN
+            "view.layout.right_to_left" => {
+                if let Some(v) = active.and_then(|i| self.views.get_mut(i)) {
+                    let rtl = !v.right_to_left;
+                    v.set_right_to_left(rtl);
+                }
+            }
             "view.fit_width_scrolling" | "view.fit_one_page" => {
                 use crate::canvas::Fit;
                 // Fit one full page shows a single page on its own; fit width scrolls it.

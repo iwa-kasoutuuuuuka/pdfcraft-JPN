@@ -1764,6 +1764,8 @@ pub fn document_area_at(app: &mut PdfCraftApp, index: usize, rect: Rect, ui: &mu
     // Full screen filling the screen: the page alone on black, edge to edge (#576, PageView::fill_screen), so no shadow
     // either.
     let fill_screen = view.fills_screen();
+    // pdfcraft-JPN: right-bound spreads.
+    let right_to_left = view.right_to_left;
     let border = if view.view.page_gaps && app.show_page_edge_shadows && !fill_screen { PageBorder::DropShadow } else { PageBorder::None };
     let keep = view.session.presenter.keep_pages();
     if view.momentary_options != navigation {
@@ -1866,6 +1868,7 @@ pub fn document_area_at(app: &mut PdfCraftApp, index: usize, rect: Rect, ui: &mu
     let out = ui
         .push_id(view_key, |ui| {
             PageView::new(tl!("Pages"), &source, state, DataColor::new(paper))
+                .right_to_left(right_to_left)
                 .pixel_aligned_pages()
                 .turn_per_line_event(cfg!(target_os = "windows"))
                 .navigation(navigation)

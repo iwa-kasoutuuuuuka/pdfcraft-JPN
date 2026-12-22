@@ -16,6 +16,15 @@ Review upstream changes before replacing the snapshot and run the lifecycle and 
 | [LICENSE-MIT](edit-session/LICENSE-MIT) | `665a942f9317a358930b470ad522a22a58ff6c346db0395463ec84dd3e19d775` |
 | [LICENSE-APACHE](edit-session/LICENSE-APACHE) | `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` |
 
+## craft-pages
+
+pdfcraft-JPN: `craft-pages` from [craft-libs 9888a585](https://github.com/storytold/craft-libs/tree/9888a585552d872ec94734daf064f96a0a25c41e/crates/pages),
+MIT OR Apache-2.0 (both licences are beside it), patched over the git dependency in the root `Cargo.toml`.
+`src/` matches that revision except for `src/ui/view.rs`, which adds `PageView::right_to_left`: two-page spreads
+of a right-bound (右綴じ) document are mirrored. `Cargo.toml` names the revision's sibling crates instead of the
+workspace, and the crate's tests are not vendored; `crates/ui-egui/tests/it/right_binding.rs` covers the change.
+Move this copy with the craft-libs revision, and drop it once craft-libs offers the option.
+
 ## Window-stack provenance after the egui 0.37 migration
 
 The checked-in, resolved Cargo graph pins `winit` to storytold/winit

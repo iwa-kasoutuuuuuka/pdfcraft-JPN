@@ -223,18 +223,34 @@ pub(super) fn organize_grid(view: &mut DocView, doc: &pdfcraft_engine::Document,
     // own selection stays empty until a click changes it.
     let seeded = view.selected.items.is_empty() && current < n;
     let mut shown = if seeded { Selection::new(vec![current], Some(current), Some(current)) } else { view.selected.clone() };
-    let out = PageThumbnails::new(tl!("Pages"), &pages, &mut shown, current, DataColor::new(egui::Color32::WHITE))
-        .id(id)
-        .arrangement(ThumbnailArrangement::Organize)
-        .editable(editable)
-        .size(&mut *cx.zoom)
-        .actions(&actions)
-        .action_label(&action_label)
-        .insert_label(&insert_label)
-        .middle_button(middle)
-        .invert_middle(cx.invert_middle)
-        .reveal(reveal)
-        .show(cx.ui);
+    // pdfcraft-JPN: a right-bound document's grid runs right to left, as its pages do. Only the flow turns: text keeps the
+    // interface's direction.
+    let right_to_left = view.right_to_left;
+    let room = cx.ui.available_rect_before_wrap();
+    let out = craft::ui::runtime::env::with_env(
+        cx.ui,
+        |overrides| {
+            if right_to_left {
+                overrides.flow = Some(craft_i18n::Direction::Rtl);
+            }
+        },
+        |ui| {
+            craft::ui::runtime::env::in_room(ui, room, |ui| {
+                PageThumbnails::new(tl!("Pages"), &pages, &mut shown, current, DataColor::new(egui::Color32::WHITE))
+                    .id(id)
+                    .arrangement(ThumbnailArrangement::Organize)
+                    .editable(editable)
+                    .size(&mut *cx.zoom)
+                    .actions(&actions)
+                    .action_label(&action_label)
+                    .insert_label(&insert_label)
+                    .middle_button(middle)
+                    .invert_middle(cx.invert_middle)
+                    .reveal(reveal)
+                    .show(ui)
+            })
+        },
+    );
     if !seeded || shown.items != [current] {
         view.selected = shown;
     }
